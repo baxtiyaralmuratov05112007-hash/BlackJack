@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blackjack</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:system-ui,sans-serif;color:#fff;background:radial-gradient(circle at 50% 35%,#17794a,#083d25 75%);display:flex;flex-direction:column;padding:12px;user-select:none}
+header{display:flex;justify-content:space-between;font-weight:700}
+.pill{background:#0006;padding:8px 14px;border-radius:20px}
+main{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;min-height:0}
+.area{text-align:center;width:100%}
+.label{font-size:13px;opacity:.85;margin-bottom:6px;min-height:18px}
+.cards{display:flex;justify-content:center;min-height:96px}
+.card{width:64px;height:94px;border-radius:8px;background:#fff;color:#111;margin-left:-18px;box-shadow:0 3px 8px #0007;position:relative;flex:none;animation:deal .3s ease-out}
+.card:first-child{margin-left:0}
+.card.red{color:#c8102e}
+.card b{position:absolute;top:5px;left:7px;font-size:18px;line-height:1.05;text-align:center}
+.card i{position:absolute;right:8px;bottom:6px;font-size:34px;font-style:normal}
+.card.back{background:repeating-linear-gradient(45deg,#8b1e2d,#8b1e2d 5px,#a92a3c 5px,#a92a3c 10px);border:3px solid #fff}
+@keyframes deal{from{transform:translate(90px,-70px) rotate(20deg);opacity:0}}
+.hands{display:flex;justify-content:center;gap:14px}
+.hand{padding:6px;border-radius:12px;border:2px solid transparent}
+.hand.active{border-color:#ffd54a}
+#msg{font-size:22px;font-weight:800;color:#ffd54a;min-height:30px;text-align:center}
+footer{min-height:128px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end}
+.row{display:flex;gap:8px;justify-content:center}
+button{border:0;border-radius:12px;font-weight:800;font-size:15px;padding:14px 0;flex:1;background:#ffd54a;color:#222}
+button:disabled{opacity:.35}
+.chip{flex:none;width:60px;height:60px;border-radius:50%;border:5px dashed #fff;color:#fff;padding:0;text-shadow:0 1px 2px #000}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header><div class="pill">💰 <span id="bal">…</span></div><div class="pill">Tikilgan: <span id="bet">0</span></div></header>
+<main>
+  <div class="area"><div class="label" id="dl">Diler</div><div class="cards" id="dealer"></div></div>
+  <div id="msg">Yuklanmoqda…</div>
+  <div class="area"><div class="hands" id="hands"></div></div>
+</main>
+<footer>
+  <div id="betting">
+    <div class="row" id="chips" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button id="clear">Tozalash</button>
+      <button id="deal">Tarqatish</button>
+    </div>
+  </div>
+  <div class="row hidden" id="actions">
+    <button id="hit">Karta</button>
+    <button id="stand">Yetarli</button>
+    <button id="double">x2</button>
+    <button id="split">Bo'lish</button>
+  </div>
+  <button id="bonus" class="hidden">🎁 1000 virtual chip olish</button>
+</footer>
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const cloud = tg && tg.isVersionAtLeast && tg.isVersionAtLeast('6.9') ? tg.CloudStorage : null;
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let balance = 1000, bet = 0, lastBet = 0, shoe = [], dealer = [], hands = [], cur = 0;
+let phase = 'loading', hideHole = true, busy = false;
+
+function save() {
+  try { localStorage.setItem('bj_balance', balance); } catch (e) {}
+  if (cloud) cloud.setItem('bj_balance', String(balance));
+}
+function load() {
+  return new Promise(done => {
+    let local = null;
+    try { local = localStorage.getItem('bj_balance'); } catch (e) {}
+    const use = v => { if (v !== null && v !== '' && !isNaN(+v)) balance = +v; done(); };
+    if (!cloud) return use(local);
+    cloud.getItem('bj_balance', (err, v) => use(err || !v ? local : v));
+  });
+}
+
+function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+function newShoe() {
+  const s = [];
+  for (let d = 0; d < 6; d++)
+    for (const suit of '♠♥♦♣')
+      for (const r of ['A','2','3','4','5','6','7','8','9','10','J','Q','K']) s.push({r, suit});
+  for (let i = s.length - 1; i > 0; i--) { const j = rand(i + 1); [s[i], s[j]] = [s[j], s[i]]; }
+  return s;
+}
+const value = c => c.r === 'A' ? 11 : ['J','Q','K'].includes(c.r) ? 10 : +c.r;
+function score(cards) {
+  let t = 0, aces = 0;
+  for (const c of cards) { t += value(c); if (c.r === 'A') aces++; }
+  while (t > 21 && aces) { t -= 10; aces--; }
+  return t;
+}
+const natural = cards => cards.length === 2 && score(cards) === 21;
+
+// Faqat yangi kartalar animatsiya bilan chiqishi uchun mavjudlari qayta yaratilmaydi
+function drawCards(box, cards, hole) {
+  cards.forEach((c, i) => {
+    const hidden = hole && i === 1;
+    const key = hidden ? 'back' : c.r + c.suit;
+    const old = box.children[i];
+    if (old && old.dataset.key === key) return;
+    const el = document.createElement('div');
+    el.dataset.key = key;
+    el.className = 'card' + (hidden ? ' back' : '♥♦'.includes(c.suit) ? ' red' : '');
+    if (!hidden) el.innerHTML = `<b>${c.r}<br>${c.suit}</b><i>${c.suit}</i>`;
+    old ? box.replaceChild(el, old) : box.appendChild(el);
+  });
+  while (box.children.length > cards.length) box.lastChild.remove();
+}
+
+function render() {
+  const playing = phase === 'play' || phase === 'dealer';
+  const h = hands[cur];
+  $('bal').textContent = balance;
+  $('bet').textContent = playing || phase === 'deal' ? hands.reduce((s, x) => s + x.bet, 0) : bet;
+  drawCards($('dealer'), dealer, hideHole);
+  $('dl').textContent = dealer.length ? 'Diler: ' + score(hideHole ? [dealer[0]] : dealer) : 'Diler';
+
+  const box = $('hands');
+  while (box.children.length > hands.length) box.lastChild.remove();
+  hands.forEach((hand, i) => {
+    if (!box.children[i]) box.insertAdjacentHTML('beforeend', '<div class="hand"><div class="cards"></div><div class="label"></div></div>');
+    const el = box.children[i];
+    el.classList.toggle('active', phase === 'play' && hands.length > 1 && i === cur);
+    drawCards(el.firstChild, hand.cards, false);
+    el.lastChild.textContent = score(hand.cards) + ' · ' + hand.bet + (hand.result ? ' · ' + hand.result : '');
+  });
+
+  $('betting').classList.toggle('hidden', phase !== 'bet');
+  $('actions').classList.toggle('hidden', phase !== 'play');
+  $('bonus').classList.toggle('hidden', !(phase === 'bet' && balance < 10 && bet === 0));
+  $('deal').disabled = bet === 0;
+  $('clear').disabled = bet === 0;
+  document.querySelectorAll('.chip').forEach(b => b.disabled = bet + +b.dataset.v > balance);
+  $('hit').disabled = $('stand').disabled = busy;
+  if (phase === 'play') {
+    $('double').disabled = busy || h.cards.length !== 2 || balance < h.bet;
+    $('split').disabled = busy || hands.length > 1 || h.cards.length !== 2 ||
+      value(h.cards[0]) !== value(h.cards[1]) || balance < h.bet;
+  }
+}
+
+async function give(cards) { cards.push(shoe.pop()); render(); await sleep(320); }
+
+async function deal() {
+  if (phase !== 'bet' || !bet || bet > balance) return;
+  if (shoe.length < 60) shoe = newShoe();
+  phase = 'deal'; lastBet = bet; balance -= bet; save();
+  dealer = []; hands = [{cards: [], bet, result: ''}]; cur = 0; hideHole = true;
+  $('dealer').innerHTML = ''; $('hands').innerHTML = ''; $('msg').textContent = '';
+  for (let i = 0; i < 2; i++) { await give(hands[0].cards); await give(dealer); }
+  // Diler A yoki 10 ochsa, blackjackni darhol tekshiradi
+  if (natural(hands[0].cards) || (value(dealer[0]) >= 10 && natural(dealer))) return finish();
+  phase = 'play'; render();
+}
+
+async function next() {
+  if (cur < hands.length - 1) { cur++; render(); if (score(hands[cur].cards) === 21) return next(); return; }
+  return dealerTurn();
+}
+
+async function dealerTurn() {
+  phase = 'dealer'; hideHole = false; render(); await sleep(450);
+  if (hands.some(h => score(h.cards) <= 21))
+    while (score(dealer) < 17) await give(dealer);   // diler 17 da to'xtaydi
+  finish();
+}
+
+function finish() {
+  hideHole = false;
+  const d = score(dealer), dbj = natural(dealer);
+  let paid = 0, staked = 0;
+  for (const h of hands) {
+    const p = score(h.cards), pbj = hands.length === 1 && natural(h.cards);
+    let pay = 0, res;
+    if (p > 21) res = 'Ortiq';
+    else if (pbj && !dbj) { pay = h.bet + Math.floor(h.bet * 1.5); res = 'Blackjack!'; }
+    else if (dbj && !pbj) res = 'Yutqazdi';
+    else if (d > 21 || p > d) { pay = h.bet * 2; res = 'Yutdi'; }
+    else if (p === d) { pay = h.bet; res = 'Durang'; }
+    else res = 'Yutqazdi';
+    h.result = res; paid += pay; staked += h.bet;
+  }
+  balance += paid; save();
+  const net = paid - staked;
+  phase = 'bet';
+  bet = lastBet <= balance ? lastBet : 0;
+  $('msg').textContent = net > 0 ? `🎉 +${net}` : net < 0 ? `😔 ${net}` : '🤝 Durang';
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred(net > 0 ? 'success' : net < 0 ? 'error' : 'warning');
+  render();
+}
+
+async function act(fn) {
+  if (phase !== 'play' || busy) return;
+  busy = true; render();
+  await fn(hands[cur]);
+  busy = false; render();
+}
+$('hit').onclick = () => act(async h => { await give(h.cards); if (score(h.cards) >= 21) await next(); });
+$('stand').onclick = () => act(next);
+$('double').onclick = () => act(async h => {
+  if (h.cards.length !== 2 || balance < h.bet) return;
+  balance -= h.bet; h.bet *= 2; save();
+  await give(h.cards); await next();
+});
+$('split').onclick = () => act(async h => {
+  if (hands.length > 1 || h.cards.length !== 2 || value(h.cards[0]) !== value(h.cards[1]) || balance < h.bet) return;
+  balance -= h.bet; save();
+  const aces = h.cards[0].r === 'A';
+  hands.push({cards: [h.cards.pop()], bet: h.bet, result: ''});
+  $('hands').innerHTML = '';
+  await give(hands[0].cards); await give(hands[1].cards);
+  if (aces) return dealerTurn();                     // A bo'linsa, bittadan karta
+  if (score(hands[0].cards) === 21) await next();
+});
+
+for (const [v, color] of [[10,'#2563eb'],[50,'#dc2626'],[100,'#111'],[500,'#7c3aed']]) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = v; b.dataset.v = v; b.style.background = color;
+  b.onclick = () => { if (phase === 'bet' && bet + v <= balance) { bet += v; $('msg').textContent = ''; render(); } };
+  $('chips').appendChild(b);
+}
+$('clear').onclick = () => { bet = 0; render(); };
+$('deal').onclick = deal;
+$('bonus').onclick = () => { balance += 1000; save(); $('msg').textContent = ''; render(); };
+
+load().then(() => { phase = 'bet'; $('msg').textContent = 'Chip tanlang'; render(); });
+</script>
+</body>
+</html>
