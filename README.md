@@ -1,28 +1,21 @@
-# Blackjack Telegram bot (virtual chiplar)
+# Blackjack Online (Telegram Mini App)
 
-## 1. Bot oching
-Telegram'da @BotFather -> /newbot -> nom bering -> tokenni nusxalang.
-Tokenni hech kimga yubormang.
+5 kishilik stollar, yopiq xonalar, do'stni taklif qilish, reyting. Faqat virtual chiplar.
 
-## 2. Mini App'ni internetga qo'ying (bepul, GitHub Pages)
-1. github.com da yangi public repository oching: `blackjack`
-2. `index.html` faylini yuklang (Add file -> Upload files)
-3. Settings -> Pages -> Branch: `main` -> Save
-4. 1-2 daqiqadan keyin manzil chiqadi: https://USERNAME.github.io/blackjack/
+## Render.com'ga qo'yish (bepul)
+1. @BotFather -> /newbot -> tokenni nusxalang.
+2. render.com ga GitHub orqali kiring -> New -> Web Service -> BlackJack repository.
+3. Language: Python 3
+   Build Command: `pip install -r requirements.txt`
+   Start Command: `python server.py`
+   Instance Type: Free
+4. Environment Variables: `BOT_TOKEN` = tokeningiz. Tokenni GitHub'ga yozmang.
+5. Deploy. Tugagach botga /start yuboring.
 
-## 3. Botni ishga tushiring (Python 3.8+)
-Windows (PowerShell):
+## Bepul tarif cheklovlari
+- Uzoq vaqt hech kim kirmasa server uxlaydi; birinchi ochilish 1 daqiqagacha cho'ziladi.
+- Server qayta ishga tushsa balanslar 1000 ga qaytadi. Saqlanishi uchun ma'lumotlar bazasi kerak.
 
-    $env:BOT_TOKEN="token"
-    $env:WEBAPP_URL="https://USERNAME.github.io/blackjack/"
-    python bot.py
-
-Linux / macOS:
-
-    BOT_TOKEN="token" WEBAPP_URL="https://USERNAME.github.io/blackjack/" python3 bot.py
-
-Bot ishlashi uchun bot.py ishlab turishi kerak. 24/7 uchun uni serverga (VPS) qo'ying.
-
-## Eslatma
-Balans o'yinchining Telegram'ida saqlanadi, shuning uchun bilimdon o'yinchi uni
-o'zgartira oladi. Reyting yoki turnir qo'shsangiz, o'yin hisobini serverga ko'chirish kerak.
+## Kompyuterda sinash
+    DEV=1 python server.py
+Brauzerda: http://localhost:8000/?dev=1 (ikkinchi o'yinchi: ?dev=2)
