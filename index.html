@@ -188,6 +188,36 @@ button{cursor:pointer}
 .v #ubtns .btn{min-width:150px}
 .v #toast{white-space:normal;width:440px;text-align:center}
 .v #sheet>div{max-height:80%}
+/* dumaloq stol: men pastda (p0), qolganlar yon tomonlarda */
+.v #felt,.v #felt2{left:20px;right:auto;width:500px;top:calc(50% - 320px);bottom:auto;height:500px;border-radius:50%}
+.v #felt div{top:58%;font-size:22px}
+.v #dealerbox{top:calc(50% - 298px)}
+.v #status{left:165px;right:165px;top:calc(50% - 140px);font-size:17px}
+.v #bar{left:185px;width:170px;top:calc(50% - 88px)}
+.v #tip{left:165px;right:165px;top:calc(50% - 76px)}
+.v #seats,.v #uopps{display:block;left:0;right:auto;width:540px;top:calc(50% - 320px);bottom:auto;height:560px}
+.v #seats>.seat,.v #uopps>div{position:absolute;width:156px;text-align:center}
+.v #seats>.p1,.v #uopps>.p1{left:4px;top:310px}
+.v #seats>.p2,.v #uopps>.p2{left:4px;top:135px}
+.v #seats>.p3,.v #uopps>.p3{right:4px;top:135px}
+.v #seats>.p4,.v #uopps>.p4{right:4px;top:310px}
+.v #seats>.p0{left:155px;width:230px;top:370px}
+.v #seats>.seat:not(.p0) .card{width:44px;height:64px;margin-left:-24px}
+.v #seats>.seat:not(.p0) .card:first-child{margin-left:0}
+.v #seats>.seat:not(.p0) .card b{font-size:13px}.v #seats>.seat:not(.p0) .card i{font-size:21px}
+.v #seats>.seat:not(.p0) .cards{min-height:64px}
+.v .plate{padding:3px 6px 3px 3px;justify-content:flex-start}
+.v #seats>.p0 .plate{justify-content:center}
+.v #uopps .plate{min-width:0}
+.v #mid{left:165px;right:165px;top:calc(50% - 190px);gap:18px}
+.v #mid #order{width:44px;position:absolute;left:-6px;top:-62px;width:222px}
+.v #pick{left:150px;right:150px;top:calc(50% - 270px)}
+.v #pickrow{flex-wrap:wrap;gap:5px}
+.v #pickrow button{width:38px;height:56px}
+.v #ustatus{left:165px;right:165px;top:calc(50% - 66px);font-size:16px}
+.v #ulog{left:165px;right:165px;top:calc(50% + 4px);padding:0}
+.v #umine{left:185px;width:170px;bottom:auto;top:calc(50% + 140px);justify-content:center}
+.v #uhand{bottom:92px}
 </style>
 </head>
 <body>
@@ -579,7 +609,7 @@ function render108() {
   resize($('uopps'), others.length, '<div><div class="plate"><img class="ava" alt=""><div><b></b><br><span></span></div></div><div class="mini"></div></div>');
   others.forEach((p, i) => {
     const el = $('uopps').children[i], [plate, mini] = el.children, img = plate.firstChild, src = `img/a${p.avatar}.jpg`;
-    el.className = (p.turn ? 'on' : '') + (p.out ? ' out' : '');
+    el.className = (p.turn ? 'on' : '') + (p.out ? ' out' : '') + ' p' + slot((at + i + 1) % s.players.length, at, s.players.length);
     if (img.getAttribute('src') !== src) img.src = src;
     plate.querySelector('b').textContent = p.name;
     plate.querySelector('span').textContent = (p.out ? '❌ chiqdi · ' : '🂠 ' + p.count + ' · ') + p.score + ' ochko';
@@ -633,7 +663,7 @@ function renderQotin() {
   resize($('uopps'), others.length, '<div><div class="plate"><img class="ava" alt=""><div><b></b><br><span></span></div></div><div class="mini"></div></div>');
   others.forEach((p, i) => {
     const el = $('uopps').children[i], [plate, mini] = el.children, img = plate.firstChild, src = `img/a${p.avatar}.jpg`;
-    el.className = p.turn ? 'on' : '';
+    el.className = (p.turn ? 'on' : '') + ' p' + slot((at + i + 1) % s.players.length, at, s.players.length);
     if (img.getAttribute('src') !== src) img.src = src;
     plate.querySelector('b').textContent = p.name;
     plate.querySelector('span').textContent = s.phase === 'wait' ? 'tayyor' : p.count ? '🂠 ' + p.count + ' ta' : '✅ qutuldi';
@@ -740,6 +770,11 @@ function advice(hand, up, canDouble, canSplit) {
   return 'Karta';
 }
 
+// Stoldagi o'rin: men p0, qolganlar soat mili bo'yicha chapdan o'ngga
+function slot(i, at, n) {
+  const k = (i - at + n) % n;
+  return k ? [[2], [2, 3], [1, 2, 3], [1, 2, 3, 4]][n - 2][k - 1] : 0;
+}
 function render() {
   const s = state, my = s.me, mine = s.players.find(p => p.me);
   $('bal').textContent = my.balance;
@@ -750,7 +785,7 @@ function render() {
   resize($('seats'), s.players.length, '<div class="seat"><div class="hands"></div><div class="plate"><img class="ava" alt=""><div><b></b><br><span></span></div></div></div>');
   s.players.forEach((p, i) => {
     const seat = $('seats').children[i], [hands, plate] = seat.children;
-    seat.className = 'seat' + (p.me ? ' me' : '') + (p.hands.some(h => h.active) ? ' on' : '') + (p.hands.length > 1 ? ' wide' : '');
+    seat.className = 'seat' + (p.me ? ' me' : '') + (p.hands.some(h => h.active) ? ' on' : '') + (p.hands.length > 1 ? ' wide' : '') + ' p' + slot(i, s.players.indexOf(mine), s.players.length);
     const img = plate.firstChild, src = `img/a${p.avatar}.jpg`;
     if (img.getAttribute('src') !== src) img.src = src;
     plate.querySelector('b').textContent = p.me ? 'Siz' : p.name;
