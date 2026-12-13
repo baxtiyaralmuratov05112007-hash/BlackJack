@@ -11,6 +11,8 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
+from game108 import Game
+
 TOKEN = os.environ.get("BOT_TOKEN", "")
 URL = (os.environ.get("WEBAPP_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
 PORT = int(os.environ.get("PORT", "8000"))
@@ -22,6 +24,7 @@ SEATS, START, BET_TIME, TURN_TIME, SHOW_TIME, IDLE = 5, 1000, 15, 20, 7, 15
 rng = secrets.SystemRandom()
 lock = threading.RLock()
 rooms = {}
+games = {}   # 108 stollari
 online = {}  # uid -> oxirgi so'rov vaqti
 BOT_NAME = ""
 DAILY, REF_BONUS, AVATARS, DAY = 500, 50, 6, 86400
@@ -352,6 +355,25 @@ def profile(uid):
     }
 
 
+def join108(uid, name, avatar, code):
+    game = next((g for g in games.values() if g.find(uid)), None)
+    if game and (not code or game.code == code):
+        return game, game.join(uid, name, avatar)
+    if code:
+        target = games.get(code)
+    else:
+        target = next((g for g in games.values() if g.public
+                       and g.phase in ("wait", "over") and len(g.players) < 5), None)
+    if not target:
+        new = code or secrets.token_hex(3)
+        target = games[new] = Game(new)
+        target.public = not code
+    player = target.join(uid, name, avatar)  # to'lgan bo'lsa xato beradi
+    if game:
+        game.leave(game.find(uid))
+    return target, player
+
+
 def api(path, body):
     who = auth(body.get("initData", ""), body.get("dev"))
     if not who:
@@ -385,6 +407,9 @@ def api(path, body):
             save()
             return 200, profile(uid)
         if path == "/api/leave":
+            for g in games.values():
+                if g.find(uid):
+                    g.leave(g.find(uid))
             room, player = find(uid)
             if player:
                 if room.phase == "play" and player.hands:
@@ -392,6 +417,17 @@ def api(path, body):
                 room.remove(player)
             return 200, profile(uid)
         code = "".join(c for c in str(body.get("room", "")) if c.isalnum())[:12]
+        if path == "/api/108":
+            try:
+                game, player = join108(uid, u["name"], u["avatar"], code)
+            except ValueError as e:
+                return 409, {"error": str(e)}
+            if body.get("action"):
+                card, suit = body.get("card"), body.get("suit")
+                game.act(player, body["action"], card if isinstance(card, str) else None,
+                         suit if isinstance(suit, str) and len(suit) == 1 else None)
+            game.tick()
+            return 200, {**game.view(player), "bot": BOT_NAME}
         try:
             room, player = join(uid, name, code)
         except ValueError as e:
@@ -405,7 +441,7 @@ def api(path, body):
 
 
 IMAGES = {"/img/hero.jpg"} | {f"/img/a{i}.jpg" for i in range(AVATARS)}
-APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave")}
+APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave", "108")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -458,6 +494,13 @@ def ticker():
                     print("Stol xatosi:", e)
                 if not room.players:
                     del rooms[code]
+            for code, game in list(games.items()):
+                try:
+                    game.tick()
+                except Exception as e:
+                    print("108 xatosi:", e)
+                if not game.players:
+                    del games[code]
 
 
 # ---------- Telegram bot ----------
@@ -482,6 +525,10 @@ def handle(message):
                 tg("sendMessage", chat_id=int(ref), text=f"🎁 Do'stingiz qo'shildi: +{REF_BONUS} tanga!")
             except Exception as e:
                 print("Referal xabari:", e)
+    if len(words) > 1 and words[1].startswith("k108_"):
+        code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
+        url += "?g=108&room=" + code
+        text = "🃏 Sizni 108 o'yiniga taklif qilishdi!"
     if len(words) > 1 and words[1].startswith("room_"):
         code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
         url += "?room=" + code
