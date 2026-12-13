@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
 from game108 import Game
+from qotin import Qotin
 
 TOKEN = os.environ.get("BOT_TOKEN", "")
 URL = (os.environ.get("WEBAPP_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
@@ -24,7 +25,8 @@ SEATS, START, BET_TIME, TURN_TIME, SHOW_TIME, IDLE = 5, 1000, 15, 20, 7, 15
 rng = secrets.SystemRandom()
 lock = threading.RLock()
 rooms = {}
-games = {}   # 108 stollari
+games = {}   # 108 va Qora qotin stollari
+CARD_GAMES = {"/api/108": Game, "/api/qotin": Qotin}
 online = {}  # uid -> oxirgi so'rov vaqti
 BOT_NAME = ""
 DAILY, REF_BONUS, AVATARS, DAY = 500, 50, 6, 86400
@@ -355,18 +357,20 @@ def profile(uid):
     }
 
 
-def join108(uid, name, avatar, code):
+def join_cards(cls, uid, name, avatar, code):
     game = next((g for g in games.values() if g.find(uid)), None)
-    if game and (not code or game.code == code):
+    if game and type(game) is cls and (not code or game.code == code):
         return game, game.join(uid, name, avatar)
     if code:
         target = games.get(code)
+        if target and type(target) is not cls:
+            raise ValueError("Bu kod boshqa o'yinniki")
     else:
-        target = next((g for g in games.values() if g.public
+        target = next((g for g in games.values() if g.public and type(g) is cls
                        and g.phase in ("wait", "over") and len(g.players) < 5), None)
     if not target:
         new = code or secrets.token_hex(3)
-        target = games[new] = Game(new)
+        target = games[new] = cls(new)
         target.public = not code
     player = target.join(uid, name, avatar)  # to'lgan bo'lsa xato beradi
     if game:
@@ -417,15 +421,20 @@ def api(path, body):
                 room.remove(player)
             return 200, profile(uid)
         code = "".join(c for c in str(body.get("room", "")) if c.isalnum())[:12]
-        if path == "/api/108":
+        if path in CARD_GAMES:
             try:
-                game, player = join108(uid, u["name"], u["avatar"], code)
+                game, player = join_cards(CARD_GAMES[path], uid, u["name"], u["avatar"], code)
             except ValueError as e:
                 return 409, {"error": str(e)}
             if body.get("action"):
                 card, suit = body.get("card"), body.get("suit")
-                game.act(player, body["action"], card if isinstance(card, str) else None,
-                         suit if isinstance(suit, str) and len(suit) == 1 else None)
+                if body["action"] == "take":
+                    index = body.get("index")
+                    if isinstance(game, Qotin) and isinstance(index, int):
+                        game.act(player, "take", index=index)
+                else:
+                    game.act(player, body["action"], card if isinstance(card, str) else None,
+                             suit if isinstance(suit, str) and len(suit) == 1 else None)
             game.tick()
             return 200, {**game.view(player), "bot": BOT_NAME}
         try:
@@ -441,7 +450,7 @@ def api(path, body):
 
 
 IMAGES = {"/img/hero.jpg"} | {f"/img/a{i}.jpg" for i in range(AVATARS)}
-APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave", "108")}
+APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave", "108", "qotin")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -498,7 +507,7 @@ def ticker():
                 try:
                     game.tick()
                 except Exception as e:
-                    print("108 xatosi:", e)
+                    print("Karta o'yini xatosi:", e)
                 if not game.players:
                     del games[code]
 
@@ -529,6 +538,10 @@ def handle(message):
         code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
         url += "?g=108&room=" + code
         text = "🃏 Sizni 108 o'yiniga taklif qilishdi!"
+    if len(words) > 1 and words[1].startswith("qq_"):
+        code = "".join(c for c in words[1][3:] if c.isalnum())[:12]
+        url += "?g=qotin&room=" + code
+        text = "♠ Sizni Qora qotin o'yiniga taklif qilishdi!"
     if len(words) > 1 and words[1].startswith("room_"):
         code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
         url += "?room=" + code

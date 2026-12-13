@@ -116,7 +116,12 @@ button{cursor:pointer}
 #udeck span{position:absolute;left:0;right:0;bottom:8px;font-weight:800;font-size:14px;text-shadow:0 1px 3px #000}
 #order{width:66px;font-size:44px;text-align:center;line-height:1}
 #order small{display:block;font-size:10px;letter-spacing:.1em;color:var(--gold)}
-#ustatus{position:absolute;left:0;right:0;top:292px;text-align:center;font-weight:800;font-size:18px;color:var(--gold);text-shadow:0 2px 4px #000}
+#ustatus{position:absolute;left:0;right:0;top:294px;text-align:center;font-weight:800;font-size:18px;color:var(--gold);text-shadow:0 2px 4px #000}
+#pick{position:absolute;left:0;right:0;top:188px;text-align:center}
+#pickcap{font-size:12px;color:var(--gold);margin-bottom:6px;font-weight:700}
+#pickrow{display:flex;justify-content:center;gap:6px;min-height:80px}
+#pickrow button{width:48px;height:76px;margin:0;padding:0;animation:none}
+#pickrow button:not(:disabled){box-shadow:0 0 12px 2px var(--mint)}
 #ulog{position:absolute;left:0;right:0;top:318px;text-align:center;font-size:12px;opacity:.85}
 #uhand{position:absolute;left:150px;right:150px;bottom:16px;height:120px;display:flex;justify-content:safe center;align-items:flex-end;overflow-x:auto;overflow-y:hidden;padding:0 4px}
 #uhand .card{width:66px;height:96px;margin:0 0 0 -16px;border:0;padding:0;font-family:inherit;animation:none}
@@ -154,7 +159,7 @@ button{cursor:pointer}
       <button class="big hot" data-m="k108"><span>🃏</span>108 karta o'yini</button>
       <button class="big" data-m="live"><span>⚡</span>Jonli musobaqa</button>
       <button class="big" data-m="rating"><span>📊</span>Reyting va natijalar</button>
-      <button class="big soon" data-m="soon"><span>🂮</span>Qora qotin · tez kunda</button>
+      <button class="big" data-m="qotin"><span>♠</span>Qora qotin</button>
       <div class="list">
         <button data-m="faq"><span>♠</span>Savol-javob</button>
         <button data-m="live"><span>◉</span>Balli o'yin</button>
@@ -211,6 +216,7 @@ button{cursor:pointer}
     <button class="box top" style="right:10px;width:44px;justify-content:center;padding:0;font-size:19px" data-m="rules108">❓</button>
     <div id="uopps"></div>
     <div id="mid"><div id="order"></div><div id="utop"></div><button id="udeck"><div class="card back" style="animation:none"></div><span></span></button></div>
+    <div id="pick" class="hide"><div id="pickcap"></div><div id="pickrow"></div></div>
     <div id="ustatus"></div><div id="ulog"></div>
     <div class="plate" id="umine"><img class="ava" alt=""><div><b>Siz</b><br><span></span></div></div>
     <div id="uhand"></div>
@@ -223,7 +229,7 @@ button{cursor:pointer}
 const tg = window.Telegram && window.Telegram.WebApp;
 const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search), dev = q.get('dev');
-let room = q.get('room') || '', game = q.get('g') === '108' ? '108' : 'bj', uno = null, inGame = false, me = null, state = null, longest = 1, lastPhase = '', sending = false;
+let room = q.get('room') || '', game = ['108', 'qotin'].includes(q.get('g')) ? q.get('g') : 'bj', uno = null, inGame = false, me = null, state = null, longest = 1, lastPhase = '', sending = false;
 
 // Eni bo'yiga moslashtirish: telefon tik turganda sahna 90 gradusga buriladi
 function fit() {
@@ -263,7 +269,9 @@ function view(on) {
   inGame = on;
   $('lobby').classList.toggle('hide', on);
   $('game').classList.toggle('hide', !on || game !== 'bj');
-  $('uno').classList.toggle('hide', !on || game !== '108');
+  $('uno').classList.toggle('hide', !on || game === 'bj');
+  $('mid').classList.toggle('hide', game !== '108');
+  if (game !== 'qotin') $('pick').classList.add('hide');
 }
 
 /* ---------- bosh sahifa ---------- */
@@ -308,6 +316,18 @@ function share(link, text) {
 const MENU = {
   soon: () => toast('Bu bo\'lim tez kunda ochiladi'),
   live: () => enter(''),
+  qotin() {
+    sheet('♠ Qora qotin', `<div class="center"><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
+      <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
+      <input class="field" id="ucodein" maxlength="12" placeholder="Stol kodi">
+      <div class="center"><button class="btn purple" id="u3">Kirish</button></div>`);
+    $('u1').onclick = () => enter108('', 'qotin');
+    $('u2').onclick = () => enter108(newCode(), 'qotin');
+    $('u3').onclick = () => {
+      const c = $('ucodein').value.toLowerCase().replace(/[^a-z0-9]/g, '');
+      c ? enter108(c, 'qotin') : toast('Kodni yozing');
+    };
+  },
   k108() {
     sheet('🃏 108 karta o\'yini', `<div class="center"><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
       <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
@@ -323,9 +343,14 @@ const MENU = {
   invite108() {
     if (!uno) return;
     if (!uno.bot) return toast('Stol kodi: ' + uno.room);
-    share(`https://t.me/${uno.bot}?start=k108_${uno.room}`, '108 o\'ynaymiz! Kod: ' + uno.room);
+    const [pre, title] = game === 'qotin' ? ['qq', 'Qora qotin'] : ['k108', '108'];
+    share(`https://t.me/${uno.bot}?start=${pre}_${uno.room}`, title + ' o\'ynaymiz! Kod: ' + uno.room);
   },
   rules108() {
+    if (game === 'qotin') return sheet('❓ Qora qotin qoidalari', `<p>36 kartadan uchta dama olinadi, faqat <b class="gold">qora g'arg'a damasi</b> qoladi.</p>
+      <p>Raqami yoki harfi bir xil juftlar o'zi tashlanadi.</p>
+      <p>Har kim navbat bilan qo'shnisidan yopiq bitta karta oladi.</p>
+      <p>Oxirida qora g'arg'a damasi qo'lida qolgan o'yinchi <b class="gold">yutqazadi</b>.</p>`);
     sheet('❓ 108 qoidalari', `<p>Bir xil <b class="gold">belgi</b> yoki <b class="gold">raqam</b> tashlanadi. Boshlovchida 4 ta, qolganlarda 3 ta karta.</p>
       <p><b class="gold">6</b> — keyingi o'yinchi 1 ta oladi (6 bo'lsa, o'tkazib yuboradi).</p>
       <p><b class="gold">7</b> — keyingisi 2 ta oladi. <b class="gold">8</b> — o'zingiz yopasiz. <b class="gold">Tuz</b> — keyingisi o'tkazadi.</p>
@@ -436,8 +461,8 @@ function refresh(path = 'state', extra) {
   });
 }
 /* ---------- 108 ---------- */
-async function enter108(code) {
-  game = '108'; room = code; uno = null; closeSheet();
+async function enter108(code, kind = '108') {
+  game = kind; $('pickrow').textContent = ''; room = code; uno = null; closeSheet();
   $('uopps').textContent = ''; $('uhand').textContent = ''; $('uhand').dataset.k = ''; $('utop').textContent = ''; $('ustatus').textContent = 'Ulanmoqda…';
   view(true);
   await ref108();
@@ -445,18 +470,19 @@ async function enter108(code) {
 }
 function ref108(extra) {
   return serial(async () => {
-    if (!inGame || game !== '108') return;
-    try { uno = await call('108', {room, ...extra}); room = uno.room; render108(); }
+    if (!inGame || game === 'bj') return;
+    const kind = game;
+    try { uno = await call(kind, {room, ...extra}); room = uno.room; kind === 'qotin' ? renderQotin() : render108(); }
     catch (e) {
       $('ustatus').textContent = e.message || 'Aloqa uzildi';
       if (!uno) toast(e.message || 'Aloqa uzildi');
     }
   });
 }
-async function move(action, card, suit) {
+async function move(action, card, suit, index) {
   if (sending) return;
   sending = true;
-  await ref108({action, card, suit});
+  await ref108({action, card, suit, index});
   sending = false;
 }
 function playCard(c) {
@@ -521,13 +547,66 @@ function render108() {
   if (vibro && tg && tg.HapticFeedback && s.turn && !wasMine) tg.HapticFeedback.impactOccurred('medium');
   wasMine = s.turn;
 }
+function renderQotin() {
+  const s = uno, my = s.players.find(p => p.me), others = [], at = s.players.indexOf(my);
+  for (let i = 1; i < s.players.length; i++) others.push(s.players[(at + i) % s.players.length]);
+  $('ucode').textContent = '♠ ' + s.room + ' · ' + s.players.length + '/5';
+  resize($('uopps'), others.length, '<div><div class="plate"><img class="ava" alt=""><div><b></b><br><span></span></div></div><div class="mini"></div></div>');
+  others.forEach((p, i) => {
+    const el = $('uopps').children[i], [plate, mini] = el.children, img = plate.firstChild, src = `img/a${p.avatar}.jpg`;
+    el.className = p.turn ? 'on' : '';
+    if (img.getAttribute('src') !== src) img.src = src;
+    plate.querySelector('b').textContent = p.name;
+    plate.querySelector('span').textContent = s.phase === 'wait' ? 'tayyor' : p.count ? '🂠 ' + p.count + ' ta' : '✅ qutuldi';
+    cards(mini, Array(Math.min(p.count, 6)).fill('??'));
+  });
+  const img = $('umine').firstChild, src = `img/a${my.avatar}.jpg`;
+  if (img.getAttribute('src') !== src) img.src = src;
+  $('umine').querySelector('span').textContent = s.phase === 'wait' ? 'tayyor' : my.count ? my.count + ' ta karta' : '✅ qutuldingiz';
+  $('umine').classList.toggle('on', my.turn);
+
+  // qo'shnining yopiq kartalari: navbat menda bo'lsa bittasini tanlayman
+  const other = s.players.find(p => p.target), turn = s.players.find(p => p.turn);
+  $('pick').classList.toggle('hide', !other);
+  if (other) {
+    $('pickcap').textContent = s.turn ? other.name + 'dan bitta karta oling' : turn.name + ' → ' + (other.me ? 'sizdan' : other.name + 'dan') + ' oladi';
+    resize($('pickrow'), other.count, '<button class="card back"></button>');
+    [...$('pickrow').children].forEach((b, i) => { b.disabled = !s.turn; b.onclick = () => move('take', undefined, undefined, i); });
+  }
+
+  const key = s.hand.join();
+  if ($('uhand').dataset.k !== key) {
+    $('uhand').dataset.k = key; $('uhand').textContent = '';
+    s.hand.forEach(c => {
+      const suit = c.slice(-1), rank = c.slice(0, -1), d = document.createElement('div');
+      d.className = 'card' + ('♥♦'.includes(suit) ? ' red' : '') + (c === 'Q♠' ? ' can' : '');
+      d.innerHTML = `<b>${rank}<br>${suit}</b><i>${suit}</i>`;
+      $('uhand').appendChild(d);
+    });
+  }
+
+  let text;
+  if (s.phase === 'wait') text = s.players.length < 2 ? 'O\'yinchilar kutilmoqda…' : s.host ? '"Boshlash" tugmasini bosing' : 'Boshlanishi kutilmoqda…';
+  else if (s.phase === 'play') text = (s.turn ? 'Sizning navbatingiz!' : 'Navbat: ' + turn.name) + ' · ' + s.left + 's';
+  else if (s.loser === null) text = 'O\'yin tugadi';
+  else text = s.players[s.loser].me ? '♠ Qora qotin sizda qoldi!' : '♠ ' + s.players[s.loser].name + ' yutqazdi';
+  $('ustatus').textContent = text;
+  $('ulog').textContent = s.log + (s.last.length ? ' (' + s.last.join(' ') + ')' : '');
+  const start = s.host && (s.phase === 'wait' || s.phase === 'over');
+  $('ustart').classList.toggle('hide', !start);
+  $('ustart').disabled = s.players.length < 2;
+  $('ustart').textContent = s.phase === 'over' ? 'Yana o\'ynash' : 'Boshlash';
+  $('upass').classList.add('hide');
+  if (vibro && tg && tg.HapticFeedback && s.turn && !wasMine) tg.HapticFeedback.impactOccurred('medium');
+  wasMine = s.turn;
+}
 let wasMine = false;
 $('udeck').onclick = () => uno && uno.draw ? move('draw') : toast('Hozir karta olib bo\'lmaydi');
 $('upass').onclick = () => move('pass');
 $('ustart').onclick = () => move('start');
 
 async function loop() {
-  if (inGame) await (game === '108' ? ref108() : refresh());
+  if (inGame) await (game === 'bj' ? refresh() : ref108());
   else { try { showMe(await call('me')); } catch (e) { toast(e.message || 'Aloqa uzildi'); } }
   setTimeout(loop, inGame ? 900 : 3000);
 }
