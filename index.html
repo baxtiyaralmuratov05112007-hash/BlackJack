@@ -180,7 +180,7 @@ button{cursor:pointer}
       <span class="gold">Do'stlaringizni taklif qiling va 50 tanga oling!</span>
     </div>
     <button class="round" style="top:12px" data-m="settings">⚙️</button>
-    <button class="round" style="top:62px" data-m="rating">📊</button>
+    <button class="round" style="top:62px" data-m="myfriends" title="Do'stlarim">👥</button>
     <div class="box" id="stats"><h4>👑 Mening statistikam</h4>
       <p><span>🏆 G'alabalar:</span><b id="swins">0</b></p><p><span>🎮 O'yinlar:</span><b id="sgames">0</b></p><p><span>⭐ Reyting:</span><b id="srating">0</b></p></div>
     <button class="cta" id="friends" data-m="friends">👥 <span>Do'stlar bilan<br>o'ynash</span></button>
@@ -275,6 +275,52 @@ function view(on) {
 }
 
 /* ---------- bosh sahifa ---------- */
+const myId = () => me ? me.id : tg?.initDataUnsafe?.user?.id ?? '';
+function shareRoom() {
+  const s = game === 'bj' ? state : uno;
+  if (!s) return;
+  if (!s.bot) return toast('Stol kodi: ' + s.room);
+  const [pre, title] = {bj: ['room', 'Blackjack'], 108: ['k108', '108'], qotin: ['qq', 'Qora qotin']}[game];
+  share(`https://t.me/${s.bot}?start=${pre}_${s.room}_${myId()}`, title + ' o\'ynaymiz! Kod: ' + s.room);
+}
+// Stolda bo'lsam shu stolga chaqiraman, bosh sahifada bo'lsam yangi yopiq stol ochaman
+async function inviteFriend(id, kind) {
+  if (!inGame) {
+    const code = newCode();
+    kind === 'bj' ? await enter(code) : await enter108(code, kind);
+    if (!inGame) return;
+  } else kind = game;
+  try { await call('invite', {friend: id, kind, room}); toast('✅ Taklif yuborildi'); }
+  catch (e) { toast(e.message); }
+}
+async function friendsSheet(data) {
+  try { data = data || await call('friends'); } catch (e) { return toast(e.message); }
+  const s = inGame ? (game === 'bj' ? state : uno) : null;
+  sheet('👥 Do\'stlarim', (inGame ? `<div class="center" style="margin:0 0 10px"><button class="btn blue" id="shr">🔗 Havola ulashish</button></div>` :
+    `<div class="center" style="margin:0 0 8px" id="kinds"></div>`) + '<div id="list"></div>' +
+    (data.friends.length ? '' : '<p style="text-align:center">Hali do\'st yo\'q. Havola yuboring yoki yopiq xonada birga o\'ynang: do\'stlar shu yerda saqlanadi.</p>') +
+    (inGame ? '' : '<div class="center"><button class="btn green" id="addf">➕ Do\'st qo\'shish</button></div>'));
+  let kind = 'bj';
+  if (inGame) $('shr').onclick = () => { closeSheet(); if (s) shareRoom(); };
+  else {
+    for (const [k, title] of [['bj', 'Blackjack'], ['108', '108'], ['qotin', 'Qora qotin']]) {
+      const b = document.createElement('button');
+      b.className = 'btn ' + (k === kind ? 'yellow' : 'purple'); b.textContent = title; b.style.minWidth = '110px';
+      b.onclick = () => { kind = k; [...$('kinds').children].forEach(x => x.className = 'btn ' + (x === b ? 'yellow' : 'purple')); };
+      $('kinds').appendChild(b);
+    }
+    $('addf').onclick = () => share(refLink(), 'Men bilan o\'ynaysanmi?');
+  }
+  data.friends.forEach(f => {
+    const row = document.createElement('div'); row.className = 'line';
+    row.innerHTML = `<img class="ava" src="img/a${+f.avatar}.jpg" alt=""><span></span><span>${f.online ? '🟢' : '⚪'}</span><b><button class="btn green" style="min-width:110px;height:38px">Chaqirish</button> <button class="btn red2" style="min-width:40px;height:38px">✕</button></b>`;
+    row.children[1].textContent = f.name;
+    const [go, del] = row.querySelectorAll('button');
+    go.onclick = () => { closeSheet(); inviteFriend(f.id, kind); };
+    del.onclick = async () => { if (del.textContent === '✕') return del.textContent = 'O\'chirish?'; friendsSheet(await call('unfriend', {friend: f.id})); };
+    $('list').appendChild(row);
+  });
+}
 const refLink = () => me && me.bot ? `https://t.me/${me.bot}?start=ref_${me.id}` : 'Bot ichida ko\'rinadi';
 function showMe(p) {
   me = p;
@@ -340,12 +386,7 @@ const MENU = {
       c ? enter108(c) : toast('Kodni yozing');
     };
   },
-  invite108() {
-    if (!uno) return;
-    if (!uno.bot) return toast('Stol kodi: ' + uno.room);
-    const [pre, title] = game === 'qotin' ? ['qq', 'Qora qotin'] : ['k108', '108'];
-    share(`https://t.me/${uno.bot}?start=${pre}_${uno.room}`, title + ' o\'ynaymiz! Kod: ' + uno.room);
-  },
+  invite108: () => friendsSheet(),
   rules108() {
     if (game === 'qotin') return sheet('❓ Qora qotin qoidalari', `<p>36 kartadan uchta dama olinadi, faqat <b class="gold">qora g'arg'a damasi</b> qoladi.</p>
       <p>Raqami yoki harfi bir xil juftlar o'zi tashlanadi.</p>
@@ -421,22 +462,20 @@ const MENU = {
       catch (e) { toast(e.message); }
     };
   },
+  myfriends: () => friendsSheet(),
   friends() {
-    sheet('👥 Do\'stlar bilan o\'ynash', `<div class="center"><button class="btn blue" id="mk">Stol ochib, taklif qilish</button></div>
+    sheet('👥 Do\'stlar bilan o\'ynash', `<div class="center"><button class="btn green" id="fl">Do'stlarim</button><button class="btn blue" id="mk">Stol ochib, havola ulashish</button></div>
       <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
       <input class="field" id="codein" maxlength="12" placeholder="Stol kodi">
       <div class="center"><button class="btn green" id="go">Kirish</button></div>`);
-    $('mk').onclick = async () => { await enter(newCode()); if (state) MENU.invite(); };
+    $('fl').onclick = () => friendsSheet();
+    $('mk').onclick = async () => { await enter(newCode()); if (state) shareRoom(); };
     $('go').onclick = () => {
       const c = $('codein').value.toLowerCase().replace(/[^a-z0-9]/g, '');
       c ? enter(c) : toast('Kodni yozing');
     };
   },
-  invite() {
-    if (!state) return;
-    if (!state.bot) return toast('Stol kodi: ' + state.room);
-    share(`https://t.me/${state.bot}?start=room_${state.room}`, 'Blackjack stoliga kel! Kod: ' + state.room);
-  },
+  invite: () => friendsSheet(),
   copy() {
     if (!me || !me.bot) return toast('Havola bot ichida ko\'rinadi');
     navigator.clipboard.writeText(refLink()).then(() => toast('Havola nusxalandi'), () => share(refLink(), 'Blackjack o\'ynaymiz!'));

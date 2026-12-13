@@ -5,12 +5,14 @@ import hmac
 import json
 import os
 import secrets
+import signal
 import threading
 import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl
 
+from backup import Backup
 from game108 import Game
 from qotin import Qotin
 
@@ -28,6 +30,10 @@ rooms = {}
 games = {}   # 108 va Qora qotin stollari
 CARD_GAMES = {"/api/108": Game, "/api/qotin": Qotin}
 online = {}  # uid -> oxirgi so'rov vaqti
+invited = {}  # (kimdan, kimga) -> vaqt
+dirty, store = False, None
+INVITE_WAIT, MAX_FRIENDS = 30, 100
+TITLES = {"bj": "Blackjack", "108": "108", "qotin": "Qora qotin"}
 BOT_NAME = ""
 DAILY, REF_BONUS, AVATARS, DAY = 500, 50, 6, 86400
 
@@ -42,8 +48,55 @@ def user(uid, name):
     u = users.setdefault(uid, {"balance": START})
     for key, val in (("avatar", 0), ("games", 0), ("wins", 0), ("daily", 0), ("nick", "")):
         u.setdefault(key, val)
+    u.setdefault("friends", [])
     u["name"] = u["nick"] or name
     return u
+
+
+def befriend(a, b):
+    """Ikkala o'yinchini bir-birining do'stlar ro'yxatiga qo'shadi."""
+    with lock:
+        if a == b or a not in users or b not in users:
+            return
+        changed = False
+        for x, y in ((a, b), (b, a)):
+            friends = users[x].setdefault("friends", [])
+            if y not in friends and len(friends) < MAX_FRIENDS:
+                friends.append(y)
+                changed = True
+        if changed:
+            save()
+
+
+def friend_list(uid):
+    now = time.time()
+    rows = [{"id": f, "name": users[f]["name"], "avatar": users[f].get("avatar", 0),
+             "online": now - online.get(f, 0) < 30}
+            for f in users[uid]["friends"] if f in users]
+    return {"friends": sorted(rows, key=lambda r: (not r["online"], r["name"].lower()))}
+
+
+def invite(uid, friend, kind, code):
+    """Do'stga bot orqali taklif xabarini yuboradi."""
+    with lock:
+        if friend not in users[uid]["friends"] or kind not in TITLES or not code:
+            return 400, {"error": "Taklif yuborib bo'lmadi"}
+        if not BOT_NAME:
+            return 409, {"error": "Bot hozir ulanmagan"}
+        if time.time() - invited.get((uid, friend), 0) < INVITE_WAIT:
+            return 409, {"error": "Biroz kutib, qayta yuboring"}
+        invited[(uid, friend)] = time.time()
+        name = users[uid]["name"]
+    query = f"?room={code}" if kind == "bj" else f"?g={kind}&room={code}"
+    try:  # tarmoq so'rovi qulfdan tashqarida
+        tg("sendMessage", chat_id=int(friend),
+           text=f"🎮 {name} sizni {TITLES[kind]} o'ynashga chaqiryapti!",
+           reply_markup={"inline_keyboard": [[
+               {"text": "✅ Qo'shilish", "web_app": {"url": URL + "/" + query}}]]})
+    except Exception as e:
+        print("Taklif xatosi:", type(e).__name__)
+        return 409, {"error": "Yetkazilmadi: do'stingiz botga /start yuborsin"}
+    return 200, {"ok": True}
 
 
 def referral(new_id, name, ref_id):
@@ -58,6 +111,8 @@ def referral(new_id, name, ref_id):
 
 
 def save():
+    global dirty
+    dirty = True
     with open(DB + ".tmp", "w", encoding="utf-8") as f:
         json.dump(users, f)
     os.replace(DB + ".tmp", DB)
@@ -383,9 +438,23 @@ def api(path, body):
     if not who:
         return 401, {"error": "O'yinni Telegram bot ichidan oching"}
     uid, name = who
+    code = "".join(c for c in str(body.get("room", "")) if c.isalnum())[:12]
+    if path == "/api/invite":
+        with lock:
+            user(uid, name)
+        return invite(uid, str(body.get("friend", "")), body.get("kind"), code)
     with lock:
         online[uid] = time.time()
         u = user(uid, name)
+        if path == "/api/friends":
+            return 200, friend_list(uid)
+        if path == "/api/unfriend":
+            other = str(body.get("friend", ""))
+            for a, b in ((uid, other), (other, uid)):
+                if a in users and b in users[a].get("friends", []):
+                    users[a]["friends"].remove(b)
+                    save()
+            return 200, friend_list(uid)
         if path == "/api/me":
             return 200, profile(uid)
         if path == "/api/top":
@@ -420,12 +489,14 @@ def api(path, body):
                     return 409, {"error": "Avval joriy o'yinni tugating"}
                 room.remove(player)
             return 200, profile(uid)
-        code = "".join(c for c in str(body.get("room", "")) if c.isalnum())[:12]
         if path in CARD_GAMES:
             try:
                 game, player = join_cards(CARD_GAMES[path], uid, u["name"], u["avatar"], code)
             except ValueError as e:
                 return 409, {"error": str(e)}
+            if not game.public:  # yopiq xonadagilar do'st bo'ladi
+                for other in game.players:
+                    befriend(uid, other.id)
             if body.get("action"):
                 card, suit = body.get("card"), body.get("suit")
                 if body["action"] == "take":
@@ -442,6 +513,9 @@ def api(path, body):
         except ValueError as e:
             return 409, {"error": str(e)}
         player.seen = time.time()
+        if room.private:
+            for other in room.players:
+                befriend(uid, other.id)
         if path == "/api/act":
             amount = body.get("amount")
             room.act(player, body.get("action"), amount if isinstance(amount, int) else 0)
@@ -450,7 +524,8 @@ def api(path, body):
 
 
 IMAGES = {"/img/hero.jpg"} | {f"/img/a{i}.jpg" for i in range(AVATARS)}
-APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave", "108", "qotin")}
+APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave", "108", "qotin",
+                               "friends", "unfriend", "invite")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -512,6 +587,28 @@ def ticker():
                     del games[code]
 
 
+# ---------- doimiy saqlash ----------
+def flush():
+    global dirty
+    if not store or not dirty:
+        return
+    with lock:
+        text, dirty = json.dumps(users), False
+    if not store.write(text):
+        dirty = True
+
+
+def backup_loop():
+    while True:
+        time.sleep(20)
+        flush()
+
+
+def shutdown(*_):
+    flush()
+    os._exit(0)
+
+
 # ---------- Telegram bot ----------
 def tg(method, **params):
     req = urllib.request.Request(
@@ -526,24 +623,36 @@ def handle(message):
         return
     words = message.get("text", "").split()
     url, text = URL + "/", "🎰 Blackjack'ga xush kelibsiz!\nO'yin faqat virtual chiplar bilan."
-    if len(words) > 1 and words[1].startswith("ref_"):
-        sender = message.get("from", {})
-        ref = words[1][4:]
-        if referral(str(sender.get("id")), (sender.get("first_name") or "O'yinchi")[:20], ref):
+    if words[:1] == ["/id"]:
+        tg("sendMessage", chat_id=message["chat"]["id"], text=f"Sizning ID: {message['chat']['id']}")
+        return
+    sender = message.get("from", {})
+    sid, sname = str(sender.get("id")), (sender.get("first_name") or "O'yinchi")[:20]
+    parts = words[1].split("_") if len(words) > 1 else []
+    if parts[:1] == ["ref"] and len(parts) == 2:
+        ref = parts[1]
+        if referral(sid, sname, ref):
             try:
                 tg("sendMessage", chat_id=int(ref), text=f"🎁 Do'stingiz qo'shildi: +{REF_BONUS} tanga!")
             except Exception as e:
-                print("Referal xabari:", e)
-    if len(words) > 1 and words[1].startswith("k108_"):
-        code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
+                print("Referal xabari:", type(e).__name__)
+    # havolada taklif qilgan odamning ID si bor: ikkalasi do'st bo'ladi
+    inviter = parts[-1] if (parts[:1] == ["ref"] and len(parts) == 2) or (
+        parts[:1] in (["room"], ["k108"], ["qq"]) and len(parts) == 3) else None
+    if inviter and inviter in users:
+        with lock:
+            user(sid, sname)
+        befriend(sid, inviter)
+    if parts[:1] == ["k108"] and len(parts) > 1:
+        code = "".join(c for c in parts[1] if c.isalnum())[:12]
         url += "?g=108&room=" + code
         text = "🃏 Sizni 108 o'yiniga taklif qilishdi!"
-    if len(words) > 1 and words[1].startswith("qq_"):
-        code = "".join(c for c in words[1][3:] if c.isalnum())[:12]
+    if parts[:1] == ["qq"] and len(parts) > 1:
+        code = "".join(c for c in parts[1] if c.isalnum())[:12]
         url += "?g=qotin&room=" + code
         text = "♠ Sizni Qora qotin o'yiniga taklif qilishdi!"
-    if len(words) > 1 and words[1].startswith("room_"):
-        code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
+    if parts[:1] == ["room"] and len(parts) > 1:
+        code = "".join(c for c in parts[1] if c.isalnum())[:12]
         url += "?room=" + code
         text = "👥 Sizni stolga taklif qilishdi!"
     tg("sendMessage", chat_id=message["chat"]["id"], text=text,
@@ -574,6 +683,14 @@ def bot():
 
 
 def main():
+    global store
+    chat = os.environ.get("BACKUP_CHAT", "")
+    if TOKEN and chat:
+        store = Backup(TOKEN, chat, tg)
+        users.update(store.restore())
+        print("Doimiy saqlash:", "yoqildi" if store.ready else "ISHLAMADI", len(users), "o'yinchi")
+        threading.Thread(target=backup_loop, daemon=True).start()
+        signal.signal(signal.SIGTERM, shutdown)
     threading.Thread(target=ticker, daemon=True).start()
     if TOKEN and URL.startswith("https://"):
         threading.Thread(target=bot, daemon=True).start()
