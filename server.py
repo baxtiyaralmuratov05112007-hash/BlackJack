@@ -22,13 +22,34 @@ SEATS, START, BET_TIME, TURN_TIME, SHOW_TIME, IDLE = 5, 1000, 15, 20, 7, 15
 rng = secrets.SystemRandom()
 lock = threading.RLock()
 rooms = {}
+online = {}  # uid -> oxirgi so'rov vaqti
 BOT_NAME = ""
+DAILY, REF_BONUS, AVATARS, DAY = 500, 50, 6, 86400
 
 try:
     with open(DB, encoding="utf-8") as f:
         users = json.load(f)
 except (OSError, ValueError):
     users = {}
+
+
+def user(uid, name):
+    u = users.setdefault(uid, {"balance": START})
+    for key, val in (("avatar", 0), ("games", 0), ("wins", 0), ("daily", 0), ("nick", "")):
+        u.setdefault(key, val)
+    u["name"] = u["nick"] or name
+    return u
+
+
+def referral(new_id, name, ref_id):
+    """Do'st havolasi orqali birinchi marta kirgan o'yinchi uchun mukofot."""
+    with lock:
+        if new_id in users or ref_id not in users or new_id == ref_id:
+            return False
+        user(new_id, name)
+        users[ref_id]["balance"] += REF_BONUS
+        save()
+        return True
 
 
 def save():
@@ -153,6 +174,8 @@ class Room:
                 staked += h["bet"]
             p.balance += paid
             p.net = paid - staked
+            users[p.id]["games"] += 1
+            users[p.id]["wins"] += p.net > 0
         save()
 
     def reset(self):
@@ -258,7 +281,7 @@ class Room:
             "dealer": dealer,
             "dealerScore": score([c for c in dealer if c != "??"]) if dealer else 0,
             "players": [{
-                "name": p.name, "me": p is me, "bet": p.bet, "balance": p.balance, "net": p.net,
+                "name": p.name, "avatar": users[p.id]["avatar"], "me": p is me, "bet": p.bet, "balance": p.balance, "net": p.net,
                 "hands": [{"cards": x["cards"], "bet": x["bet"], "score": score(x["cards"]),
                            "result": x["result"],
                            "active": bool(turn and turn[0] is p and turn[1] == i)}
@@ -295,8 +318,7 @@ def join(uid, name, code):
     if not target:
         new_code = code or secrets.token_hex(3)
         target = rooms[new_code] = Room(new_code, bool(code))
-    users.setdefault(uid, {"balance": START})["name"] = name
-    player = Player(uid, name)
+    player = Player(uid, user(uid, name)["name"])
     target.players.append(player)
     return target, player
 
@@ -317,17 +339,61 @@ def auth(init_data, dev_id):
     return None
 
 
+def profile(uid):
+    u, now = users[uid], time.time()
+    top = max(users.values(), key=lambda x: x["balance"])
+    return {
+        "id": uid, "name": u["name"], "balance": u["balance"], "avatar": u["avatar"],
+        "games": u["games"], "wins": u["wins"],
+        "level": 1 + u["games"] // 10, "xp": u["games"] % 10 * 10,
+        "dailyIn": max(0, int(u["daily"] + DAY - now)),
+        "online": sum(now - t < 30 for t in online.values()),
+        "top": top["name"], "bot": BOT_NAME,
+    }
+
+
 def api(path, body):
     who = auth(body.get("initData", ""), body.get("dev"))
     if not who:
         return 401, {"error": "O'yinni Telegram bot ichidan oching"}
+    uid, name = who
     with lock:
+        online[uid] = time.time()
+        u = user(uid, name)
+        if path == "/api/me":
+            return 200, profile(uid)
         if path == "/api/top":
-            top = sorted(users.values(), key=lambda u: -u["balance"])[:10]
-            return 200, {"top": [[u["name"], u["balance"]] for u in top]}
+            top = sorted(users.values(), key=lambda x: -x["balance"])[:10]
+            return 200, {"top": [[x["name"], x["balance"], x.get("avatar", 0)] for x in top]}
+        if path == "/api/profile":
+            avatar = body.get("avatar")
+            if isinstance(avatar, int) and 0 <= avatar < AVATARS:
+                u["avatar"] = avatar
+            if "nick" in body:
+                u["nick"] = " ".join(str(body["nick"]).split())[:16]
+                u["name"] = u["nick"] or name
+                room, player = find(uid)
+                if player:
+                    player.name = u["name"]
+            save()
+            return 200, profile(uid)
+        if path == "/api/daily":
+            if time.time() - u["daily"] < DAY:
+                return 409, {"error": "Bugungi mukofot olingan"}
+            u["daily"] = time.time()
+            u["balance"] += DAILY
+            save()
+            return 200, profile(uid)
+        if path == "/api/leave":
+            room, player = find(uid)
+            if player:
+                if room.phase == "play" and player.hands:
+                    return 409, {"error": "Avval joriy o'yinni tugating"}
+                room.remove(player)
+            return 200, profile(uid)
         code = "".join(c for c in str(body.get("room", "")) if c.isalnum())[:12]
         try:
-            room, player = join(*who, code)
+            room, player = join(uid, name, code)
         except ValueError as e:
             return 409, {"error": str(e)}
         player.seen = time.time()
@@ -338,21 +404,29 @@ def api(path, body):
         return 200, room.view(player)
 
 
+IMAGES = {"/img/hero.jpg"} | {f"/img/a{i}.jpg" for i in range(AVATARS)}
+APIS = {"/api/" + x for x in ("me", "state", "act", "top", "profile", "daily", "leave")}
+
+
 class Handler(BaseHTTPRequestHandler):
     timeout = 20
 
-    def reply(self, status, data, kind="application/json"):
+    def reply(self, status, data, kind="application/json", cache="no-store"):
         self.send_response(status)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", cache)
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path.split("?")[0] in ("/", "/index.html"):
+        path = self.path.split("?")[0]
+        if path in IMAGES:
+            with open(os.path.join(HERE, path[1:]), "rb") as f:
+                self.reply(200, f.read(), "image/jpeg", "max-age=86400")
+        elif path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
-                self.reply(200, f.read(), "text/html")
+                self.reply(200, f.read(), "text/html; charset=utf-8")
         else:
             self.reply(404, b"404", "text/plain")
 
@@ -361,7 +435,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             size = int(self.headers.get("Content-Length", 0))
-            if self.path not in ("/api/state", "/api/act", "/api/top") or not 0 < size < 8192:
+            if self.path not in APIS or not 0 < size < 8192:
                 raise ValueError
             body = json.loads(self.rfile.read(size))
             status, result = api(self.path, body)
@@ -400,6 +474,14 @@ def handle(message):
         return
     words = message.get("text", "").split()
     url, text = URL + "/", "🎰 Blackjack'ga xush kelibsiz!\nO'yin faqat virtual chiplar bilan."
+    if len(words) > 1 and words[1].startswith("ref_"):
+        sender = message.get("from", {})
+        ref = words[1][4:]
+        if referral(str(sender.get("id")), (sender.get("first_name") or "O'yinchi")[:20], ref):
+            try:
+                tg("sendMessage", chat_id=int(ref), text=f"🎁 Do'stingiz qo'shildi: +{REF_BONUS} tanga!")
+            except Exception as e:
+                print("Referal xabari:", e)
     if len(words) > 1 and words[1].startswith("room_"):
         code = "".join(c for c in words[1][5:] if c.isalnum())[:12]
         url += "?room=" + code

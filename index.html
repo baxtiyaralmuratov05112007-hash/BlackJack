@@ -3,115 +3,375 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Blackjack Online</title>
+<title>Blackjack 21</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-:root{--gold:#f5c451;--mint:#34e0a1;--rose:#ff5d73;--glass:#ffffff10;--line:#ffffff1f}
-html,body{height:100%}
-body{font-family:Inter,system-ui,sans-serif;color:#eef1ff;background:radial-gradient(120% 70% at 50% 0,#1d2450,#090b17 70%);display:flex;flex-direction:column;gap:8px;padding:10px;user-select:none;overflow:hidden}
-header{display:flex;gap:8px;align-items:center}
-.pill{white-space:nowrap;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:7px 12px;font-weight:700;font-size:14px}
-.pill small{display:block;font-size:10px;font-weight:500;opacity:.6;text-transform:uppercase;letter-spacing:.08em}
-.spacer{flex:1}
-.icon{background:var(--glass);border:1px solid var(--line);color:#fff;border-radius:14px;width:44px;height:44px;font-size:19px}
-#table{flex:1;min-height:0;display:flex;flex-direction:column;border-radius:28px;padding:12px 8px;gap:8px;background:radial-gradient(90% 60% at 50% 20%,#11806a,#0a3f43 60%,#08242e);border:1px solid #6fffe033;box-shadow:inset 0 0 60px #0008,0 10px 40px #0008}
-#top{text-align:center}
-.cap{font-size:11px;letter-spacing:.2em;text-transform:uppercase;opacity:.65;margin-bottom:6px}
-#status{text-align:center;font-weight:800;font-size:15px;color:var(--gold);min-height:20px}
-#bar{height:3px;border-radius:3px;background:var(--line);overflow:hidden}
-#bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .9s linear}
-#seats{flex:1;min-height:0;overflow-y:auto;display:flex;flex-wrap:wrap;gap:8px;align-content:center;justify-content:center}
-.seat{width:calc(50% - 4px);background:#0004;border:1px solid var(--line);border-radius:18px;padding:8px 4px;text-align:center;transition:.2s}
-.seat.me{width:100%;order:9;background:#0006;border-color:#f5c45166}
-.seat.wide{width:100%}
-.seat.on{border-color:var(--mint);box-shadow:0 0 18px #34e0a166}
-.who{font-size:12px;font-weight:700;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hands{display:flex;justify-content:center;gap:10px}
-.info{font-size:11px;margin-top:4px;opacity:.85}
-.hand.act .info{color:var(--mint);font-weight:800;opacity:1}
-.win,.blackjack{color:var(--mint)}.lose,.bust{color:var(--rose)}.push{color:var(--gold)}
-.cards{display:flex;justify-content:center;min-height:62px}
-.card{width:42px;height:62px;flex:none;margin-left:-16px;border-radius:7px;background:linear-gradient(160deg,#fff,#e6e8f2);color:#171a2b;box-shadow:-2px 3px 8px #0006;position:relative;animation:deal .35s cubic-bezier(.2,.9,.3,1.2)}
-.card:first-child{margin-left:0}
-.big .card{width:60px;height:86px;margin-left:-18px}
-.big .card:first-child{margin-left:0}
-.big.cards,.big .cards{min-height:86px}
-.card b{position:absolute;top:4px;left:4px;font-size:13px;line-height:1;text-align:center}
-.card i{position:absolute;right:4px;bottom:3px;font-style:normal;font-size:21px}
-.big .card b{font-size:17px}.big .card i{font-size:31px}
-.card.red{color:#e0264a}
-.card.back{background:repeating-linear-gradient(45deg,#3b2a8c,#3b2a8c 5px,#5238b8 5px,#5238b8 10px);border:2px solid #fff}
-@keyframes deal{from{transform:translateY(-60px) rotate(14deg) scale(.7);opacity:0}}
-footer{min-height:118px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
-.row{display:flex;gap:8px;justify-content:center}
-.btn{flex:1;border:1px solid var(--line);border-radius:16px;padding:14px 0;font:800 14px inherit;font-family:inherit;color:#fff;background:var(--glass)}
-.btn.main{background:linear-gradient(135deg,#ffd978,#f0a92e);color:#221600;border:0}
-.btn:disabled,.chip:disabled{opacity:.3}
-.btn:active,.chip:active{transform:scale(.95)}
-.chip{width:58px;height:58px;border-radius:50%;border:4px dashed #ffffffcc;color:#fff;font-weight:800;box-shadow:0 5px 14px #0007}
+:root{--gold:#ffc93c;--edge:#b98a2e;--panel:#140f1fe6;--mint:#3ee58f;--rose:#ff5d73}
+html,body{width:100%;height:100%;overflow:hidden;background:#07050d}
+body{font-family:Inter,Roboto,system-ui,sans-serif;color:#fff;user-select:none}
+button,input{font-family:inherit;color:inherit}
+button{cursor:pointer}
+#stage{position:absolute;left:50%;top:50%;width:960px;height:540px;overflow:hidden;background:radial-gradient(80% 70% at 55% 35%,#2b1b52,#0b0716 75%)}
+.box{position:absolute;background:var(--panel);border:1.5px solid var(--edge);border-radius:14px;box-shadow:0 6px 18px #0009}
+.gold{color:var(--gold)}
 .hide{display:none!important}
-#sheet{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end}
-#sheet>div{width:100%;background:#151a33;border-radius:24px 24px 0 0;padding:18px;max-height:75%;overflow:auto}
-#sheet li{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);list-style:none}
+.ava{border-radius:50%;object-fit:cover;background:#000;border:2px solid var(--gold);display:block}
+/* ---------- bosh sahifa ---------- */
+#hero{position:absolute;left:184px;top:48px;width:776px;height:392px;object-fit:cover;object-position:50% 35%;-webkit-mask-image:linear-gradient(#0000,#000 14%,#000 85%,#0000),linear-gradient(90deg,#0000,#000 12%,#000 90%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
+#logo{position:absolute;left:10px;top:6px;width:170px;height:116px;text-align:center;font-family:Georgia,serif;font-weight:900}
+#logo .c{position:absolute;top:2px;width:42px;height:56px;border-radius:6px;background:#fff;color:#111;font-size:19px;line-height:1.1;padding-top:6px;box-shadow:0 3px 8px #000a}
+#logo .t{position:absolute;top:44px;width:100%;font-size:25px;color:var(--gold);text-shadow:0 3px 0 #6b3d00,0 0 14px #ffb30066}
+#logo .n{position:absolute;top:70px;width:100%;font-size:42px;line-height:1;color:#ffe08a;text-shadow:0 4px 0 #6b3d00}
+#menu{position:absolute;left:10px;top:126px;width:170px}
+#menu .big{display:flex;align-items:center;gap:10px;width:100%;height:40px;margin-bottom:3px;padding:0 12px;border-radius:10px;border:1.5px solid var(--edge);background:var(--panel);font-size:12.5px;font-weight:600;text-align:left;line-height:1.15}
+#menu .big.hot{background:linear-gradient(#e9a92c,#8a5a0c);border-color:#ffe08a}
+#menu .big span{font-size:18px;width:22px;text-align:center}
+#menu .list{border:1.5px solid var(--edge);background:var(--panel);border-radius:12px;padding:3px 0;margin-top:2px}
+#menu .list button{display:flex;gap:10px;align-items:center;width:100%;height:22.5px;padding:0 12px;border:0;background:none;font-size:12px;text-align:left}
+#menu .list span{width:20px;text-align:center;color:var(--gold);font-size:15px}
+#menu .soon{opacity:.45}
+#edit{margin-top:5px;height:34px!important}
+#profile{left:276px;top:8px;width:258px;height:92px;display:flex;gap:12px;padding:9px;align-items:center;text-align:left}
+#profile .ava{width:72px;height:72px}
+#crown{position:absolute;left:32px;top:-8px;font-size:18px}
+#pname{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;width:150px}
+.coins{font-size:19px;font-weight:800;color:var(--gold);margin:4px 0}
+.lv{display:flex;align-items:center;gap:8px;font-size:11px}
+.lv i{display:block;width:88px;height:7px;border-radius:5px;background:#ffffff22;overflow:hidden}
+.lv b{display:block;height:100%;background:var(--gold)}
+#ref{left:560px;top:8px;width:300px;height:92px;padding:9px 12px;font-size:11.5px}
+#reflink{display:flex;gap:6px;margin:5px 0}
+#reflink div{flex:1;border:1px solid var(--edge);border-radius:7px;padding:5px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0006}
+#reflink button{width:32px;border:1px solid var(--edge);border-radius:7px;background:#3a2a10}
+.round{position:absolute;right:14px;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--edge);background:var(--panel);font-size:21px}
+#stats{right:10px;top:250px;width:150px;padding:8px 10px;font-size:12px}
+#stats h4{color:var(--gold);font-size:12px;border-bottom:1px solid #ffffff22;padding-bottom:5px}
+#stats p{display:flex;justify-content:space-between;margin-top:7px}
+.cta{position:absolute;top:368px;height:56px;border-radius:14px;border:2px solid;font-weight:800;display:flex;align-items:center;justify-content:center;gap:10px;line-height:1.15;text-align:left;box-shadow:0 6px 0 #0007,inset 0 2px 0 #fff5}
+.cta:active,.big:active,.round:active,.btn:active,.chip:active{transform:translateY(2px) scale(.98)}
+#friends{left:256px;width:176px;font-size:14px;background:linear-gradient(#2f79ff,#0b2f9c);border-color:#69a6ff}
+#play{left:446px;width:248px;height:64px;top:364px;font-size:19px;background:linear-gradient(#36c94a,#0d6b20);border-color:#9bff8f}
+#create{left:708px;width:166px;font-size:14px;background:linear-gradient(#8d36e8,#441085);border-color:#c98bff}
+.info{top:446px;height:80px;display:flex;align-items:center;gap:10px;padding:0 12px;font-size:12px;line-height:1.5;text-align:left}
+.info>span{font-size:32px}
+#onl{left:194px;width:180px}#daily{left:386px;width:204px}#best{left:602px;width:192px}
+#slogan{position:absolute;right:16px;bottom:26px;width:140px;text-align:center;font:italic 700 17px Georgia,serif;color:var(--gold);transform:rotate(-5deg)}
+/* ---------- stol ---------- */
+#felt{position:absolute;left:60px;right:60px;top:54px;height:372px;border-radius:50%/44%;background:radial-gradient(70% 70% at 50% 40%,#16875a,#084a33 70%,#05301f);border:12px solid #2a1608;box-shadow:0 0 0 3px var(--edge),0 14px 40px #000d,inset 0 0 50px #000a}
+#felt div{position:absolute;top:47%;width:100%;text-align:center;font:900 30px Georgia,serif;color:#ffc93c2e;letter-spacing:.15em}
+.top{position:absolute;top:8px;height:40px;padding:0 14px;display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}
+#back{left:10px}#tbal{left:96px}#tcode{right:120px}
+#tinvite{right:62px}#thint{right:10px}
+#tinvite,#thint{width:44px;justify-content:center;padding:0;font-size:19px}
+#dealerbox{position:absolute;left:0;right:0;top:40px;text-align:center}
+#dl{font-size:11px;letter-spacing:.2em;font-weight:700;color:var(--gold);margin-bottom:4px;text-shadow:0 1px 3px #000}
+#status{position:absolute;left:0;right:0;top:178px;text-align:center;font-weight:800;font-size:19px;color:var(--gold);text-shadow:0 2px 4px #000}
+#bar{position:absolute;left:380px;width:200px;top:206px;height:4px;border-radius:3px;background:#0006;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .9s linear}
+#tip{position:absolute;left:0;right:0;top:214px;text-align:center;font-size:12px;color:#bfffd9}
+#seats{position:absolute;left:8px;right:8px;top:232px;height:216px;display:flex;justify-content:center;align-items:flex-end;gap:8px}
+.seat{width:160px;text-align:center}
+.seat.me{width:230px}
+.seat.wide{width:260px}
+.hands{display:flex;justify-content:center;gap:12px}
+.hinfo{font-size:12px;font-weight:700;margin:3px 0;text-shadow:0 1px 3px #000;min-height:15px}
+.act .hinfo{color:var(--mint)}
+.plate{display:flex;align-items:center;gap:8px;justify-content:center;background:var(--panel);border:1.5px solid #ffffff2a;border-radius:30px;padding:4px 10px 4px 4px;text-align:left;font-size:11px;line-height:1.35;white-space:nowrap;overflow:hidden}
+.plate .ava{width:40px;height:40px;flex:none}
+.seat.on .plate{border-color:var(--mint);box-shadow:0 0 16px #3ee58f99}
+.seat.me .plate{border-color:var(--gold)}
+.win,.blackjack{color:var(--mint)!important}.lose,.bust{color:var(--rose)!important}.push{color:var(--gold)!important}
+.cards{display:flex;justify-content:center;min-height:84px}
+.card{width:56px;height:82px;flex:none;margin-left:-22px;border-radius:7px;background:linear-gradient(160deg,#fff,#e6e8f2);color:#171a2b;box-shadow:-2px 3px 8px #0008;position:relative;animation:deal .35s cubic-bezier(.2,.9,.3,1.2)}
+.card:first-child{margin-left:0}
+.card b{position:absolute;top:4px;left:5px;font-size:16px;line-height:1;text-align:center}
+.card i{position:absolute;right:5px;bottom:3px;font-style:normal;font-size:29px}
+.card.red{color:#e0264a}
+.card.back{background:repeating-linear-gradient(45deg,#7a1020,#7a1020 5px,#a5192e 5px,#a5192e 10px);border:3px solid var(--gold)}
+@keyframes deal{from{transform:translateY(-70px) rotate(14deg) scale(.7);opacity:0}}
+#controls{position:absolute;left:0;right:0;bottom:12px;height:66px;display:flex;justify-content:center;align-items:center;gap:12px}
+.row{display:flex;gap:12px;align-items:center}
+.btn{min-width:130px;height:50px;padding:0 14px;border-radius:13px;border:2px solid;font-weight:800;font-size:15px;box-shadow:0 5px 0 #0007,inset 0 2px 0 #fff5}
+.green{background:linear-gradient(#36c94a,#0d6b20);border-color:#9bff8f}
+.blue{background:linear-gradient(#2f79ff,#0b2f9c);border-color:#69a6ff}
+.purple{background:linear-gradient(#8d36e8,#441085);border-color:#c98bff}
+.red2{background:linear-gradient(#e8434f,#8c0d1c);border-color:#ff9aa0}
+.yellow{background:linear-gradient(#ffd45e,#c4860e);border-color:#ffeaa0;color:#2a1a00}
+.btn:disabled,.chip:disabled{opacity:.3}
+.chip{width:58px;height:58px;border-radius:50%;border:5px dashed #fffd;font-weight:800;font-size:15px;box-shadow:0 5px 12px #000a}
+/* ---------- oynalar ---------- */
+#sheet{position:absolute;inset:0;background:#000b;display:flex;align-items:center;justify-content:center;z-index:5}
+#sheet>div{width:520px;max-height:470px;overflow:auto;padding:18px 22px;position:relative;font-size:14px;line-height:1.6}
+#sheet h3{color:var(--gold);margin-bottom:10px;text-align:center}
+#x{position:absolute;right:10px;top:8px;width:34px;height:34px;border-radius:50%;border:1px solid var(--edge);background:none}
+.line{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #ffffff18}
+.line b{margin-left:auto;color:var(--gold)}
+.line .ava{width:34px;height:34px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:10px 0}
+.grid img{width:100%;cursor:pointer;border-color:transparent}
+.grid img.sel{border-color:var(--gold);box-shadow:0 0 12px var(--gold)}
+.field{width:100%;height:40px;border-radius:10px;border:1px solid var(--edge);background:#0007;padding:0 12px;font-size:15px;margin:6px 0}
+.center{display:flex;justify-content:center;gap:10px;margin-top:10px}
+#toast{position:absolute;left:50%;top:110px;transform:translateX(-50%);background:#000e;border:1px solid var(--gold);border-radius:12px;padding:10px 18px;font-weight:700;font-size:14px;z-index:9;white-space:nowrap}
 </style>
 </head>
 <body>
-<header>
-  <div class="pill"><small>Balans</small>💰 <span id="bal">…</span></div>
-  <div class="pill"><small id="kind">Stol</small><span id="code">…</span></div>
-  <div class="spacer"></div>
-  <button class="icon" id="invite" title="Do'stni taklif qilish">👥</button>
-  <button class="icon" id="private" title="Yopiq stol ochish">🔒</button>
-  <button class="icon" id="rating" title="Reyting">🏆</button>
-</header>
-<div id="table">
-  <div id="top"><div class="cap" id="dl">Diler</div><div class="cards big" id="dealer"></div></div>
-  <div id="status">Ulanmoqda…</div>
-  <div id="bar"><i></i></div>
-  <div id="seats"></div>
+<div id="stage">
+  <section id="lobby">
+    <img id="hero" src="img/hero.jpg" alt="">
+    <div id="logo"><div class="c" style="left:40px;transform:rotate(-12deg)">A<br>♠</div><div class="c" style="left:88px;color:#d81b3c;transform:rotate(11deg)">J<br>♥</div><div class="t">♛BLACKJACK♛</div><div class="n">21</div></div>
+    <nav id="menu">
+      <button class="big soon" data-m="soon"><span>🏆</span>Viktorina yaratish</button>
+      <button class="big hot" data-m="live"><span>⚡</span>Jonli musobaqa</button>
+      <button class="big" data-m="rating"><span>📊</span>Reyting va natijalar</button>
+      <button class="big soon" data-m="soon"><span>🌐</span>Ochiq viktorinalar</button>
+      <div class="list">
+        <button data-m="faq"><span>♠</span>Savol-javob</button>
+        <button data-m="live"><span>◉</span>Balli o'yin</button>
+        <button data-m="random"><span>🎲</span>Tasodifiy tanlov</button>
+        <button data-m="soon" class="soon"><span>🧩</span>Moslashtirish</button>
+        <button data-m="soon" class="soon"><span>▦</span>Krossvord</button>
+        <button data-m="bonus"><span>🎁</span>Bonuslar</button>
+        <button data-m="hints"><span>❓</span>Podskaska yordamlar</button>
+      </div>
+      <button class="big" id="edit" data-m="edit"><span>☰</span>Tahrirlash ›</button>
+    </nav>
+    <button class="box" id="profile" data-m="edit">
+      <span id="crown">👑</span><img class="ava" id="pava" src="img/a0.jpg" alt="">
+      <div><div id="pname">…</div><div class="coins">🪙 <span id="pbal">…</span></div><div class="lv"><span id="plv">Lv. 1</span><i><b id="pxp"></b></i></div></div>
+    </button>
+    <div class="box" id="ref">🎁 Referal havolang:
+      <div id="reflink"><div id="link">…</div><button data-m="copy">📋</button></div>
+      <span class="gold">Do'stlaringizni taklif qiling va 50 tanga oling!</span>
+    </div>
+    <button class="round" style="top:12px" data-m="settings">⚙️</button>
+    <button class="round" style="top:62px" data-m="rating">📊</button>
+    <div class="box" id="stats"><h4>👑 Mening statistikam</h4>
+      <p><span>🏆 G'alabalar:</span><b id="swins">0</b></p><p><span>🎮 O'yinlar:</span><b id="sgames">0</b></p><p><span>⭐ Reyting:</span><b id="srating">0</b></p></div>
+    <button class="cta" id="friends" data-m="friends">👥 <span>Do'stlar bilan<br>o'ynash</span></button>
+    <button class="cta" id="play" data-m="live">▶ O'YIN BOSHLASH</button>
+    <button class="cta" id="create" data-m="create">🚪 Xona yaratish</button>
+    <div class="box info" id="onl"><span>👥</span><div>🟢 O'yinchilar<br>(online): <b id="online">0</b></div></div>
+    <button class="box info" id="daily" data-m="bonus"><span>🎁</span><div>Bugungi mukofot:<br><b class="gold">500 tanga</b><br>⏱ <span id="timer">…</span></div></button>
+    <button class="box info" id="best" data-m="rating"><span>🏆</span><div>Top-1 o'yinchi:<br><b class="gold" id="topname">…</b> 👑</div></button>
+    <div id="slogan">Blackjack 21 –<br>Omad siz bilan bo'lsin!</div>
+  </section>
+
+  <section id="game" class="hide">
+    <div id="felt"><div>♛ BLACKJACK 21 ♛</div></div>
+    <button class="box top" id="back" data-m="leave">‹ Chiqish</button>
+    <div class="box top" id="tbal">🪙 <span id="bal">…</span></div>
+    <div class="box top" id="tcode">…</div>
+    <button class="box top" id="tinvite" data-m="invite">👥</button>
+    <button class="box top" id="thint" data-m="hints">❓</button>
+    <div id="dealerbox"><div id="dl">DILER</div><div class="cards" id="dealer"></div></div>
+    <div id="status"></div><div id="bar"><i></i></div><div id="tip"></div>
+    <div id="seats"></div>
+    <div id="controls">
+      <div class="row hide" id="betting"><button class="btn red2" data-a="clear">Tozalash</button><div class="row" id="chips"></div><button class="btn green" data-a="ready">Tayyorman</button></div>
+      <div class="row hide" id="actions"><button class="btn green" data-a="hit">Karta</button><button class="btn red2" data-a="stand">Yetarli</button><button class="btn blue" data-a="double">x2</button><button class="btn purple" data-a="split">Bo'lish</button></div>
+      <button class="btn yellow hide" id="bonus" data-a="bonus">🎁 1000 tanga olish</button>
+    </div>
+  </section>
+  <div id="sheet" class="hide"><div class="box" style="position:relative"><button id="x">✕</button><h3 id="stitle"></h3><div id="sbody"></div></div></div>
+  <div id="toast" class="hide"></div>
 </div>
-<footer>
-  <div class="row hide" id="chips"></div>
-  <div class="row hide" id="betting">
-    <button class="btn" data-a="clear">Tozalash</button>
-    <button class="btn main" data-a="ready">Tayyorman</button>
-  </div>
-  <div class="row hide" id="actions">
-    <button class="btn main" data-a="hit">Karta</button>
-    <button class="btn main" data-a="stand">Yetarli</button>
-    <button class="btn" data-a="double">x2</button>
-    <button class="btn" data-a="split">Bo'lish</button>
-  </div>
-  <button class="btn main hide" id="bonus" data-a="bonus">🎁 1000 virtual chip olish</button>
-</footer>
-<div id="sheet" class="hide"><div><div class="cap">Eng ko'p chip yig'ganlar</div><ul id="list"></ul></div></div>
 <script>
 const tg = window.Telegram && window.Telegram.WebApp;
-if (tg) { tg.ready(); tg.expand(); }
 const $ = id => document.getElementById(id);
-const q = new URLSearchParams(location.search);
-let room = q.get('room') || '', dev = q.get('dev'), state = null, longest = 1, lastPhase = '', sending = false, seq = 0, shown = 0;
+const q = new URLSearchParams(location.search), dev = q.get('dev');
+let room = q.get('room') || '', inGame = false, me = null, state = null, longest = 1, lastPhase = '', sending = false;
+
+// Eni bo'yiga moslashtirish: telefon tik turganda sahna 90 gradusga buriladi
+function fit() {
+  const w = innerWidth, h = innerHeight, turn = h > w;
+  const lw = turn ? h : w, lh = turn ? w : h;
+  const k = Math.min(lw / 960, lh / 540);
+  $('stage').style.transform = `translate(-50%,-50%) rotate(${turn ? 90 : 0}deg) scale(${k})`;
+}
+addEventListener('resize', fit); fit();
+if (tg) {
+  tg.ready(); tg.expand();
+  try { if (tg.isVersionAtLeast('8.0') && /android|ios/.test(tg.platform)) tg.requestFullscreen(); } catch (e) {}
+  try { if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
+}
+
+const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let hints = pref('hints', '0') === '1', vibro = pref('vibro', '1') === '1';
 
 async function call(path, extra) {
-  const res = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({initData: tg ? tg.initData : '', dev, room, ...extra})});
+  const res = await fetch('/api/' + path, {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({initData: tg ? tg.initData : '', dev, ...extra})});
   const data = await res.json();
   if (!res.ok) throw new Error(data.error);
   return data;
 }
-async function refresh(path = '/api/state', extra) {
-  const n = ++seq;
-  try {
-    const s = await call(path, extra);
-    if (n < shown) return;          // eskirgan javob
-    shown = n; state = s; room = s.room; render();
-  } catch (e) {
-    $('status').textContent = e.message || 'Aloqa uzildi';
-    if (e.message === "Bu stol to'lgan") room = '';
-  }
+// So'rovlar navbat bilan yuboriladi: chiqib ketgandan keyin eski so'rov qayta o'tqazib qo'ymaydi
+let chain = Promise.resolve();
+const serial = f => chain = chain.then(f, f);
+
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text; $('toast').classList.remove('hide');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.add('hide'), 2500);
 }
-async function loop() { await refresh(); setTimeout(loop, 900); }
+function view(game) {
+  inGame = game;
+  $('lobby').classList.toggle('hide', game);
+  $('game').classList.toggle('hide', !game);
+}
+
+/* ---------- bosh sahifa ---------- */
+const refLink = () => me && me.bot ? `https://t.me/${me.bot}?start=ref_${me.id}` : 'Bot ichida ko\'rinadi';
+function showMe(p) {
+  me = p;
+  $('pname').textContent = p.name; $('pbal').textContent = p.balance.toLocaleString('en');
+  $('pava').src = `img/a${p.avatar}.jpg`;
+  $('plv').textContent = 'Lv. ' + p.level; $('pxp').style.width = p.xp + '%';
+  $('swins').textContent = p.wins; $('sgames').textContent = p.games; $('srating').textContent = p.balance.toLocaleString('en');
+  $('online').textContent = p.online; $('topname').textContent = p.top;
+  $('link').textContent = refLink().replace('https://', '');
+}
+function tickTimer() {
+  if (!me) return;
+  const s = me.dailyIn, two = n => String(n).padStart(2, '0');
+  $('timer').textContent = s ? `${two(s / 3600 | 0)}:${two((s / 60 | 0) % 60)}:${two(s % 60)}` : 'Olish mumkin!';
+  if (me.dailyIn) me.dailyIn--;
+}
+setInterval(tickTimer, 1000);
+
+function sheet(title, html) {
+  $('stitle').textContent = title; $('sbody').innerHTML = html; $('sheet').classList.remove('hide');
+}
+const closeSheet = () => $('sheet').classList.add('hide');
+$('x').onclick = closeSheet;
+$('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+
+async function enter(code) {
+  room = code; closeSheet(); state = null; lastPhase = '';
+  $('seats').textContent = ''; $('dealer').textContent = ''; $('status').textContent = 'Ulanmoqda…';
+  view(true);
+  await refresh();
+  if (!state) { view(false); room = ''; }
+}
+const newCode = () => Math.random().toString(36).slice(2, 8);
+function share(link, text) {
+  const url = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent(text);
+  tg && tg.openTelegramLink ? tg.openTelegramLink(url) : window.open(url);
+}
+
+const MENU = {
+  soon: () => toast('Bu bo\'lim tez kunda ochiladi'),
+  live: () => enter(''),
+  create: () => enter(newCode()),
+  async random() { showMe(await call('profile', {avatar: Math.random() * 6 | 0})); toast('🎲 Yangi personaj tanlandi'); },
+  async rating() {
+    const data = await call('top');
+    sheet('🏆 Reyting va natijalar', '<div id="list"></div>');
+    data.top.forEach(([name, bal, ava], i) => {
+      const row = document.createElement('div'); row.className = 'line';
+      row.innerHTML = `<span>${i + 1}</span><img class="ava" src="img/a${+ava}.jpg" alt=""><span></span><b>🪙 ${+bal}</b>`;
+      row.children[2].textContent = name;
+      $('list').appendChild(row);
+    });
+  },
+  faq() {
+    sheet('♠ Savol-javob', `<p><b class="gold">Maqsad?</b> 21 dan oshmasdan dilerdan ko'proq ochko yig'ish.</p>
+      <p><b class="gold">Kartalar?</b> J, Q, K = 10; A = 1 yoki 11.</p>
+      <p><b class="gold">To'lov?</b> Yutuq 1:1, Blackjack 3:2.</p>
+      <p><b class="gold">Diler?</b> 17 va undan yuqorida to'xtaydi.</p>
+      <p><b class="gold">x2?</b> Tikishni ikki barobar qilib, bitta karta olasiz.</p>
+      <p><b class="gold">Bo'lish?</b> Ikkita teng kartani ikki qo'lga ajratasiz.</p>
+      <p><b class="gold">Pul?</b> Faqat virtual tanga. Haqiqiy pulga sotilmaydi va yechilmaydi.</p>`);
+  },
+  bonus() {
+    sheet('🎁 Bonuslar', `<div class="line">Kunlik mukofot<b>500 tanga</b></div>
+      <div class="line">Do'st taklif qilish<b>50 tanga</b></div>
+      <div class="line">Balans tugasa (stolda)<b>1000 tanga</b></div>
+      <div class="center"><button class="btn yellow" id="take">Kunlik mukofotni olish</button></div>`);
+    $('take').disabled = !!(me && me.dailyIn);
+    $('take').onclick = async () => {
+      try { showMe(await call('daily')); tickTimer(); closeSheet(); toast('+500 tanga!'); }
+      catch (e) { toast(e.message); }
+    };
+  },
+  hints() {
+    hints = !hints; setPref('hints', hints ? '1' : '0');
+    toast(hints ? '💡 Podskaska yoqildi' : 'Podskaska o\'chirildi');
+    if (state) render();
+  },
+  settings() {
+    sheet('⚙️ Sozlamalar', `<div class="line">📳 Tebranish<b><button class="btn blue" id="sv"></button></b></div>
+      <div class="line">💡 Podskaska<b><button class="btn blue" id="sh"></button></b></div>`);
+    const draw = () => { $('sv').textContent = vibro ? 'Yoqilgan' : 'O\'chiq'; $('sh').textContent = hints ? 'Yoqilgan' : 'O\'chiq'; };
+    $('sv').onclick = () => { vibro = !vibro; setPref('vibro', vibro ? '1' : '0'); draw(); };
+    $('sh').onclick = () => { MENU.hints(); draw(); };
+    draw();
+  },
+  edit() {
+    if (!me) return;
+    sheet('☰ Profilni tahrirlash', `Personaj tanlang:<div class="grid" id="avas"></div>
+      Ism:<input class="field" id="nick" maxlength="16">
+      <div class="center"><button class="btn green" id="ok">Saqlash</button></div>`);
+    let pick = me.avatar;
+    $('nick').value = me.name;
+    for (let i = 0; i < 6; i++) {
+      const img = document.createElement('img');
+      img.className = 'ava' + (i === pick ? ' sel' : ''); img.src = `img/a${i}.jpg`;
+      img.onclick = () => { pick = i; [...$('avas').children].forEach((x, j) => x.classList.toggle('sel', j === i)); };
+      $('avas').appendChild(img);
+    }
+    $('ok').onclick = async () => {
+      try { showMe(await call('profile', {avatar: pick, nick: $('nick').value})); closeSheet(); toast('Saqlandi'); }
+      catch (e) { toast(e.message); }
+    };
+  },
+  friends() {
+    sheet('👥 Do\'stlar bilan o\'ynash', `<div class="center"><button class="btn blue" id="mk">Stol ochib, taklif qilish</button></div>
+      <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
+      <input class="field" id="codein" maxlength="12" placeholder="Stol kodi">
+      <div class="center"><button class="btn green" id="go">Kirish</button></div>`);
+    $('mk').onclick = async () => { await enter(newCode()); if (state) MENU.invite(); };
+    $('go').onclick = () => {
+      const c = $('codein').value.toLowerCase().replace(/[^a-z0-9]/g, '');
+      c ? enter(c) : toast('Kodni yozing');
+    };
+  },
+  invite() {
+    if (!state) return;
+    if (!state.bot) return toast('Stol kodi: ' + state.room);
+    share(`https://t.me/${state.bot}?start=room_${state.room}`, 'Blackjack stoliga kel! Kod: ' + state.room);
+  },
+  copy() {
+    if (!me || !me.bot) return toast('Havola bot ichida ko\'rinadi');
+    navigator.clipboard.writeText(refLink()).then(() => toast('Havola nusxalandi'), () => share(refLink(), 'Blackjack o\'ynaymiz!'));
+  },
+  leave: () => serial(async () => {
+    try { showMe(await call('leave')); room = ''; state = null; view(false); }
+    catch (e) { toast(e.message); }
+  }),
+};
+document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => MENU[b.dataset.m]());
+
+/* ---------- stol ---------- */
+function refresh(path = 'state', extra) {
+  return serial(async () => {
+    if (!inGame) return;
+    try {
+      state = await call(path, {room, ...extra}); room = state.room; render();
+    } catch (e) {
+      $('status').textContent = e.message || 'Aloqa uzildi';
+      if (!state) toast(e.message || 'Aloqa uzildi');
+    }
+  });
+}
+async function loop() {
+  if (inGame) await refresh();
+  else { try { showMe(await call('me')); } catch (e) { toast(e.message || 'Aloqa uzildi'); } }
+  setTimeout(loop, inGame ? 900 : 3000);
+}
 
 // Faqat o'zgargan kartalar qayta chiziladi, shunda animatsiya takrorlanmaydi
 function cards(box, list) {
@@ -136,63 +396,91 @@ function resize(box, n, html) {
 }
 const NAMES = {win: 'Yutdi', lose: 'Yutqazdi', bust: 'Ortiq', push: 'Durang', blackjack: 'Blackjack!'};
 
-function render() {
-  const s = state, me = s.me, mine = s.players.find(p => p.me);
-  $('bal').textContent = me.balance;
-  $('kind').textContent = s.private ? 'Yopiq stol' : 'Ochiq stol';
-  $('code').textContent = '#' + s.room + ' · ' + s.players.length + '/5';
-  cards($('dealer'), s.dealer);
-  $('dl').textContent = s.dealer.length ? 'Diler · ' + s.dealerScore : 'Diler';
+// Asosiy strategiya bo'yicha maslahat
+function advice(hand, up, canDouble, canSplit) {
+  const val = c => c[0] === 'A' ? 11 : 'JQK'.includes(c[0]) || c.startsWith('10') ? 10 : +c[0];
+  const d = val(up), list = hand.cards;
+  let total = 0, aces = 0;
+  list.forEach(c => { total += val(c); if (c[0] === 'A') aces++; });
+  while (total > 21 && aces) { total -= 10; aces--; }
+  const soft = aces > 0;
+  if (canSplit) {
+    const v = val(list[0]);
+    if (v === 11 || v === 8 || ([2, 3, 7].includes(v) && d <= 7) || (v === 6 && d <= 6) || (v === 9 && d !== 7 && d <= 9)) return 'Bo\'lish';
+  }
+  const dbl = x => canDouble ? 'x2' : x;
+  if (soft) {
+    if (total >= 19) return 'Yetarli';
+    if (total === 18) return d >= 9 ? 'Karta' : d >= 3 && d <= 6 ? dbl('Yetarli') : 'Yetarli';
+    return d >= 5 && d <= 6 ? dbl('Karta') : 'Karta';
+  }
+  if (total >= 17) return 'Yetarli';
+  if (total >= 13) return d <= 6 ? 'Yetarli' : 'Karta';
+  if (total === 12) return d >= 4 && d <= 6 ? 'Yetarli' : 'Karta';
+  if (total === 11) return dbl('Karta');
+  if (total === 10) return d <= 9 ? dbl('Karta') : 'Karta';
+  if (total === 9) return d >= 3 && d <= 6 ? dbl('Karta') : 'Karta';
+  return 'Karta';
+}
 
-  resize($('seats'), s.players.length, '<div class="seat"><div class="who"></div><div class="hands"></div><div class="info"></div></div>');
+function render() {
+  const s = state, my = s.me, mine = s.players.find(p => p.me);
+  $('bal').textContent = my.balance;
+  $('tcode').textContent = (s.private ? '🔒 ' : '🌐 ') + s.room + ' · ' + s.players.length + '/5';
+  cards($('dealer'), s.dealer);
+  $('dl').textContent = s.dealer.length ? 'DILER · ' + s.dealerScore : 'DILER';
+
+  resize($('seats'), s.players.length, '<div class="seat"><div class="hands"></div><div class="plate"><img class="ava" alt=""><div><b></b><br><span></span></div></div></div>');
   s.players.forEach((p, i) => {
-    const seat = $('seats').children[i], [who, hands, info] = seat.children;
-    seat.className = 'seat' + (p.me ? ' me big' : '') + (p.hands.some(h => h.active) ? ' on' : '') + (p.hands.length > 1 ? ' wide' : '');
-    who.textContent = (p.me ? 'Siz' : p.name) + ' · ' + p.balance;
-    resize(hands, p.hands.length, '<div class="hand"><div class="cards"></div><div class="info"></div></div>');
+    const seat = $('seats').children[i], [hands, plate] = seat.children;
+    seat.className = 'seat' + (p.me ? ' me' : '') + (p.hands.some(h => h.active) ? ' on' : '') + (p.hands.length > 1 ? ' wide' : '');
+    const img = plate.firstChild, src = `img/a${p.avatar}.jpg`;
+    if (img.getAttribute('src') !== src) img.src = src;
+    plate.querySelector('b').textContent = p.me ? 'Siz' : p.name;
+    plate.querySelector('span').textContent = '🪙 ' + p.balance + (p.hands.length ? '' : p.bet ? ' · tikdi ' + p.bet : s.phase === 'bet' ? ' · kutilmoqda' : ' · navbatdagi raund');
+    resize(hands, p.hands.length, '<div class="hand"><div class="cards"></div><div class="hinfo"></div></div>');
     p.hands.forEach((h, j) => {
       const el = hands.children[j];
       el.className = 'hand' + (h.active ? ' act' : '');
       cards(el.firstChild, h.cards);
       el.lastChild.textContent = h.score + ' · ' + h.bet + (h.result ? ' · ' + NAMES[h.result] : '');
-      el.lastChild.className = 'info ' + h.result;
+      el.lastChild.className = 'hinfo ' + h.result;
     });
-    info.textContent = p.hands.length ? '' : p.bet ? 'Tikdi: ' + p.bet : s.phase === 'bet' ? 'Kutilmoqda…' : 'Keyingi raundni kutmoqda';
   });
 
   const turn = s.players.find(p => p.hands.some(h => h.active));
-  let text = '';
-  if (s.phase === 'bet') text = me.bet ? 'Tikdingiz: ' + me.bet : 'Chip tanlang';
-  else if (s.phase === 'play') text = me.turn ? 'Sizning navbatingiz!' : turn ? 'Navbat: ' + turn.name : '';
+  let text;
+  if (s.phase === 'bet') text = my.bet ? 'Tikdingiz: ' + my.bet : 'Chip tanlang';
+  else if (s.phase === 'play') text = my.turn ? 'Sizning navbatingiz!' : turn ? 'Navbat: ' + turn.name : '';
   else if (mine && mine.net !== null) text = mine.net > 0 ? '🎉 +' + mine.net : mine.net < 0 ? '😔 ' + mine.net : '🤝 Durang';
   else text = 'Raund tugadi';
   if (s.left && s.phase !== 'result') text += ' · ' + s.left + 's';
   $('status').textContent = text;
+  $('tip').textContent = hints && my.turn ? '💡 Maslahat: ' + advice(mine.hands.find(h => h.active), s.dealer[0], my.double, my.split) : '';
 
   if (s.phase !== lastPhase || s.left > longest) longest = s.left || 1;
   $('bar').firstChild.style.width = (s.left / longest * 100) + '%';
-  if (tg && tg.HapticFeedback && s.phase === 'result' && lastPhase === 'play' && mine && mine.net !== null)
+  if (vibro && tg && tg.HapticFeedback && s.phase === 'result' && lastPhase === 'play' && mine && mine.net !== null)
     tg.HapticFeedback.notificationOccurred(mine.net > 0 ? 'success' : mine.net < 0 ? 'error' : 'warning');
   lastPhase = s.phase;
 
-  const betting = s.phase === 'bet';
-  $('chips').classList.toggle('hide', !betting);
-  $('betting').classList.toggle('hide', !betting);
-  $('actions').classList.toggle('hide', !me.turn);
-  $('bonus').classList.toggle('hide', !(betting && me.balance < 10 && !me.bet));
-  document.querySelectorAll('.chip').forEach(b => b.disabled = +b.textContent > me.balance);
-  document.querySelectorAll('#betting .btn').forEach(b => b.disabled = !me.bet);
-  document.querySelector('[data-a=double]').disabled = !me.double;
-  document.querySelector('[data-a=split]').disabled = !me.split;
+  const betting = s.phase === 'bet', poor = betting && my.balance < 10 && !my.bet;
+  $('betting').classList.toggle('hide', !betting || poor);
+  $('actions').classList.toggle('hide', !my.turn);
+  $('bonus').classList.toggle('hide', !poor);
+  document.querySelectorAll('.chip').forEach(b => b.disabled = +b.textContent > my.balance);
+  document.querySelectorAll('#betting [data-a]').forEach(b => b.disabled = !my.bet);
+  document.querySelector('[data-a=double]').disabled = !my.double;
+  document.querySelector('[data-a=split]').disabled = !my.split;
 }
 
 async function act(action, amount) {
   if (sending) return;              // ikki marta bosishdan himoya
   sending = true;
-  await refresh('/api/act', {action, amount});
+  await refresh('act', {action, amount});
   sending = false;
 }
-for (const [v, c] of [[10, '#2f6df6'], [50, '#e0364f'], [100, '#1b1d2e'], [500, '#8b47e8']]) {
+for (const [v, c] of [[10, '#2f6df6'], [50, '#e0364f'], [100, '#161726'], [500, '#8b47e8']]) {
   const b = document.createElement('button');
   b.className = 'chip'; b.textContent = v; b.style.background = c;
   b.onclick = () => act('bet', v);
@@ -200,31 +488,7 @@ for (const [v, c] of [[10, '#2f6df6'], [50, '#e0364f'], [100, '#1b1d2e'], [500, 
 }
 document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a));
 
-$('private').onclick = async () => {
-  const old = room;
-  room = Math.random().toString(36).slice(2, 8);
-  await refresh();
-  if (state && state.room !== room) room = old;
-};
-$('invite').onclick = () => {
-  if (!state || !state.bot) return;
-  const link = `https://t.me/${state.bot}?start=room_${state.room}`;
-  const share = 'https://t.me/share/url?url=' + encodeURIComponent(link) + '&text=' + encodeURIComponent('Blackjack stoliga kel!');
-  tg && tg.openTelegramLink ? tg.openTelegramLink(share) : window.open(share);
-};
-$('rating').onclick = async () => {
-  const data = await call('/api/top');
-  $('list').textContent = '';
-  data.top.forEach(([name, bal], i) => {
-    const li = document.createElement('li');
-    li.append(document.createElement('span'), document.createElement('b'));
-    li.firstChild.textContent = (i + 1) + '. ' + name;
-    li.lastChild.textContent = bal;
-    $('list').appendChild(li);
-  });
-  $('sheet').classList.remove('hide');
-};
-$('sheet').onclick = () => $('sheet').classList.add('hide');
+if (room) view(true);
 loop();
 </script>
 </body>
