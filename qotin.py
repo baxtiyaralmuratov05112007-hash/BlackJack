@@ -19,6 +19,8 @@ def drop_pairs(hand):
 
 
 class Qotin(Game):
+    turn_time = TURN
+
     def __init__(self, code):
         super().__init__(code)
         self.loser = None
@@ -80,9 +82,8 @@ class Qotin(Game):
         self.set_turn(self.turn + 1)
 
     def act(self, p, action, card=None, suit=None, index=None):
-        if action == "start":
-            if p is self.players[0]:
-                self.start()
+        if action in ("start", "bot", "unbot"):
+            self.lobby_action(p, action)
         elif action == "take" and self.phase == "play" and self.players[self.turn] is p \
                 and index is not None:
             self.take_card(index)
@@ -113,8 +114,14 @@ class Qotin(Game):
         for p in list(self.players):
             if now - p.seen > limit and p in self.players:
                 self.leave(p)
+        self.run_bots()
+        if not self.players:
+            return
         if self.phase == "play" and now >= self.deadline:
             self.take_card(rng.randrange(len(self.target().hand)))
+
+    def bot_move(self):
+        self.take_card(rng.randrange(len(self.target().hand)))
 
     def view(self, me):
         play = self.phase == "play"
@@ -123,7 +130,7 @@ class Qotin(Game):
         return {
             "room": self.code, "phase": self.phase, "log": self.log, "last": self.last,
             "left": max(0, round(self.deadline - time.time())) if play else 0,
-            "host": self.players[0] is me, "turn": mine,
+            "host": self.host() is me, "bots": sum(p.bot for p in self.players), "turn": mine,
             "loser": self.players.index(self.loser) if self.loser else None,
             "players": [{
                 "name": p.name, "avatar": p.avatar, "me": p is me, "count": len(p.hand),

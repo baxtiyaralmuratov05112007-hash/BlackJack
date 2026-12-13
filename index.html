@@ -185,7 +185,8 @@ button{cursor:pointer}
 .v #ulog{top:530px;padding:0 30px}
 .v #uhand{left:10px;right:10px;bottom:92px}
 .v #ubtns{flex-direction:row;width:auto;bottom:22px}
-.v #ubtns .btn{min-width:150px}
+.v #ubtns .btn{min-width:140px}
+.v #ubtns{right:0;left:0;justify-content:center}
 .v #toast{white-space:normal;width:440px;text-align:center}
 .v #sheet>div{max-height:80%}
 /* dumaloq stol: men pastda (p0), qolganlar yon tomonlarda */
@@ -290,7 +291,7 @@ button{cursor:pointer}
     <div id="ustatus"></div><div id="ulog"></div>
     <div class="plate" id="umine"><img class="ava" alt=""><div><b>Siz</b><br><span></span></div></div>
     <div id="uhand"></div>
-    <div id="ubtns"><button class="btn green hide" id="ustart">Boshlash</button><button class="btn red2 hide" id="upass">Pas</button></div>
+    <div id="ubtns"><button class="btn green hide" id="ustart">Boshlash</button><button class="btn blue hide" id="ubot">🤖 + Bot</button><button class="btn purple hide" id="uunbot">🤖 − Bot</button><button class="btn red2 hide" id="upass">Pas</button></div>
   </section>
   <div id="sheet" class="hide"><div class="box" style="position:relative"><button id="x">✕</button><h3 id="stitle"></h3><div id="sbody"></div></div></div>
   <div id="toast" class="hide"></div>
@@ -433,11 +434,12 @@ const MENU = {
   soon: () => toast('Bu bo\'lim tez kunda ochiladi'),
   live: () => enter(''),
   qotin() {
-    sheet('♠ Qora qotin', `<div class="center"><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
+    sheet('♠ Qora qotin', `<div class="center"><button class="btn yellow" id="u4">🤖 Bot bilan</button><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
       <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
       <input class="field" id="ucodein" maxlength="12" placeholder="Stol kodi">
       <div class="center"><button class="btn purple" id="u3">Kirish</button></div>`);
     $('u1').onclick = () => enter108('', 'qotin');
+    $('u4').onclick = () => playBots('qotin');
     $('u2').onclick = () => enter108(newCode(), 'qotin');
     $('u3').onclick = () => {
       const c = $('ucodein').value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -445,11 +447,12 @@ const MENU = {
     };
   },
   k108() {
-    sheet('🃏 108 karta o\'yini', `<div class="center"><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
+    sheet('🃏 108 karta o\'yini', `<div class="center"><button class="btn yellow" id="u4">🤖 Bot bilan</button><button class="btn green" id="u1">Ochiq stol</button><button class="btn blue" id="u2">Do'stlar uchun xona</button></div>
       <p style="text-align:center;margin-top:14px">yoki do'stingiz bergan kodni kiriting:</p>
       <input class="field" id="ucodein" maxlength="12" placeholder="Stol kodi">
       <div class="center"><button class="btn purple" id="u3">Kirish</button></div>`);
     $('u1').onclick = () => enter108('');
+    $('u4').onclick = () => playBots('108');
     $('u2').onclick = () => enter108(newCode());
     $('u3').onclick = () => {
       const c = $('ucodein').value.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -653,6 +656,7 @@ function render108() {
   $('ustart').disabled = s.players.length < 2;
   $('ustart').textContent = s.phase === 'over' ? 'Yana o\'ynash' : 'Boshlash';
   $('upass').classList.toggle('hide', !s.pass);
+  botButtons(s);
   if (vibro && tg && tg.HapticFeedback && s.turn && !wasMine) tg.HapticFeedback.impactOccurred('medium');
   wasMine = s.turn;
 }
@@ -706,6 +710,7 @@ function renderQotin() {
   $('ustart').disabled = s.players.length < 2;
   $('ustart').textContent = s.phase === 'over' ? 'Yana o\'ynash' : 'Boshlash';
   $('upass').classList.add('hide');
+  botButtons(s);
   if (vibro && tg && tg.HapticFeedback && s.turn && !wasMine) tg.HapticFeedback.impactOccurred('medium');
   wasMine = s.turn;
 }
@@ -713,6 +718,19 @@ let wasMine = false;
 $('udeck').onclick = () => uno && uno.draw ? move('draw') : toast('Hozir karta olib bo\'lmaydi');
 $('upass').onclick = () => move('pass');
 $('ustart').onclick = () => move('start');
+$('ubot').onclick = () => move('bot');
+$('uunbot').onclick = () => move('unbot');
+function botButtons(s) {
+  const free = s.host && (s.phase === 'wait' || s.phase === 'over');
+  $('ubot').classList.toggle('hide', !free || s.players.length >= 5);
+  $('uunbot').classList.toggle('hide', !free || !s.bots);
+}
+// Yopiq stol ochib, uchta bot bilan darhol boshlaydi
+async function playBots(kind) {
+  await enter108(newCode(), kind);
+  if (!inGame) return;
+  for (const a of ['bot', 'bot', 'bot', 'start']) await ref108({action: a});
+}
 
 async function loop() {
   if (inGame) await (game === 'bj' ? refresh() : ref108());

@@ -6,6 +6,8 @@ SUITS = "♠♥♦♣"
 RANKS = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 POINTS = {"6": 6, "7": 7, "8": 8, "9": 0, "10": 10, "J": 2, "Q": 3, "K": 4, "A": 11}
 LIMIT, SEATS, TURN_TIME, SHOW_TIME, WAIT_GONE, PLAY_GONE = 108, 5, 40, 9, 15, 60
+BOT_DELAY = 1.8
+BOT_NAMES = ["Aziz", "Malika", "Sardor", "Nilufar", "Jasur", "Dilnoza"]
 rng = random.SystemRandom()
 
 
@@ -14,9 +16,12 @@ class Player:
         self.id, self.name, self.avatar = uid, name, avatar
         self.seen = time.time()
         self.hand, self.score, self.gained, self.out = [], 0, 0, False
+        self.bot = False
 
 
 class Game:
+    turn_time = TURN_TIME
+
     def __init__(self, code):
         self.code = code
         self.players = []  # soat mili tartibida
@@ -40,11 +45,65 @@ class Game:
             if self.phase not in ("wait", "over"):
                 raise ValueError("Bu stolda o'yin boshlangan")
             if len(self.players) >= SEATS:
-                raise ValueError("Bu stol to'lgan")
+                bot = next((x for x in self.players if x.bot), None)
+                if not bot:
+                    raise ValueError("Bu stol to'lgan")
+                self.players.remove(bot)  # odam kelsa bot joy beradi
             p = Player(uid, name, avatar)
             self.players.append(p)
         p.seen = time.time()
         return p
+
+    def host(self):
+        return next((p for p in self.players if not p.bot), None)
+
+    def add_bot(self):
+        if self.phase not in ("wait", "over") or len(self.players) >= SEATS:
+            return
+        used = {p.name for p in self.players}
+        name = rng.choice([n for n in BOT_NAMES if "🤖 " + n not in used])
+        bot = Player("ai-" + name, "🤖 " + name, rng.randrange(6))
+        bot.bot = True
+        self.players.append(bot)
+
+    def lobby_action(self, p, action):
+        """Boshlash va bot qo'shish/olish faqat stol egasiga."""
+        if p is not self.host():
+            return
+        if action == "start":
+            self.start()
+        elif action == "bot":
+            self.add_bot()
+        elif action == "unbot" and self.phase in ("wait", "over"):
+            bot = next((x for x in reversed(self.players) if x.bot), None)
+            if bot:
+                self.players.remove(bot)
+
+    def run_bots(self):
+        """Botlarni stolda ushlaydi va navbati kelsa biroz kutib yuradi."""
+        if not self.host():
+            self.players.clear()
+            return
+        now = time.time()
+        for p in self.players:
+            if p.bot:
+                p.seen = now
+        if self.phase == "play" and self.players[self.turn].bot \
+                and self.deadline - now <= self.turn_time - BOT_DELAY:
+            self.bot_move()
+
+    def bot_move(self):
+        p = self.players[self.turn]
+        cards = [c for c in p.hand if self.playable(p, c)]
+        if cards:
+            # avval katta ochkoli kartadan qutuladi, Damani oxiriga saqlaydi
+            card = max(cards, key=lambda c: (c[:-1] != "Q", POINTS[c[:-1]]))
+            suit = max(SUITS, key=lambda x: sum(c[-1] == x and c != card for c in p.hand))
+            return self.play(p, card, suit)
+        before = (len(p.hand), self.turn, self.drew)
+        self.draw(p)
+        if before == (len(p.hand), self.turn, self.drew):
+            self.auto()
 
     def alive(self):
         return [p for p in self.players if not p.out]
@@ -205,10 +264,8 @@ class Game:
 
     # ---------- so'rovlar ----------
     def act(self, p, action, card=None, suit=None):
-        if action == "start":
-            if p is self.players[0]:
-                self.start()
-            return
+        if action in ("start", "bot", "unbot"):
+            return self.lobby_action(p, action)
         if self.phase != "play" or self.players[self.turn] is not p:
             return
         if action == "play" and self.playable(p, card):
@@ -239,6 +296,9 @@ class Game:
         for p in list(self.players):
             if now - p.seen > limit and p in self.players:
                 self.leave(p)
+        self.run_bots()
+        if not self.players:
+            return
         if self.phase == "play" and now >= self.deadline:
             self.auto()
         elif self.phase == "round" and now >= self.deadline:
@@ -252,7 +312,7 @@ class Game:
             "left": max(0, round(self.deadline - time.time())) if self.phase == "play" else 0,
             "top": self.pile[-1] if self.pile else None,
             "deck": len(self.deck), "suit": self.suit, "log": self.log,
-            "host": self.players[0] is me,
+            "host": self.host() is me, "bots": sum(p.bot for p in self.players),
             "players": [{
                 "name": p.name, "avatar": p.avatar, "me": p is me, "count": len(p.hand),
                 "score": p.score, "gained": p.gained, "out": p.out,
