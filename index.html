@@ -148,6 +148,46 @@ button{cursor:pointer}
 .field{width:100%;height:40px;border-radius:10px;border:1px solid var(--edge);background:#0007;padding:0 12px;font-size:15px;margin:6px 0}
 .center{display:flex;justify-content:center;gap:10px;margin-top:10px}
 #toast{position:absolute;left:50%;top:110px;transform:translateX(-50%);background:#000e;border:1px solid var(--gold);border-radius:12px;padding:10px 18px;font-weight:700;font-size:14px;z-index:9;white-space:nowrap}
+/* ---------- tik ekran (telefon) ---------- */
+.v #logo{left:20px}
+.v #profile{left:10px;top:124px;width:258px}
+.v #ref{left:278px;top:124px;width:252px}
+.v #hero{left:0;top:222px;width:540px;height:calc(100% - 662px)}
+.v #stats{top:auto;bottom:450px}
+.v #play{left:20px;width:500px;top:auto;bottom:389px}
+.v #friends{left:20px;width:245px;top:auto;bottom:323px}
+.v #create{left:275px;width:245px;top:auto;bottom:323px}
+.v #menu{left:10px;width:520px;top:auto;bottom:100px;height:212px;display:flex;flex-direction:column;flex-wrap:wrap;column-gap:10px}
+.v #menu .big{width:255px;height:39px}
+.v #menu .list{width:255px;height:212px;order:9;margin:0}
+.v #menu .list button{height:29px;font-size:13px}
+.v #edit{margin-top:0;height:39px!important}
+.v .info{top:auto;bottom:10px;padding:0 9px;gap:7px}
+.v #onl{left:10px;width:164px}.v #daily{left:182px;width:180px}.v #best{left:370px;width:160px}
+.v #slogan{display:none}
+.v #felt{left:12px;right:12px;top:58px;height:auto;bottom:150px;border-radius:220px}
+.v #dealerbox{top:92px}
+.v #status{top:240px}
+.v #bar{left:170px;top:272px}
+.v #tip{top:282px}
+.v #seats{top:304px;height:auto;bottom:150px;flex-wrap:wrap;align-content:flex-end;gap:8px}
+.v .seat.me{order:9;width:100%}
+.v #controls{height:128px;bottom:10px}
+.v #betting{flex-wrap:wrap;justify-content:center}
+.v #chips{order:-1;width:100%;justify-content:center}
+.v #actions .btn{min-width:120px}
+.v #felt2{left:10px;right:10px;top:58px;height:auto;bottom:232px;border-radius:150px}
+.v #uopps{left:14px;right:14px;top:80px;flex-wrap:wrap}
+.v #uopps .plate{min-width:200px}
+.v #mid{top:370px}
+.v #pick{top:374px}
+.v #ustatus{top:500px}
+.v #ulog{top:530px;padding:0 30px}
+.v #uhand{left:10px;right:10px;bottom:92px}
+.v #ubtns{flex-direction:row;width:auto;bottom:22px}
+.v #ubtns .btn{min-width:150px}
+.v #toast{white-space:normal;width:440px;text-align:center}
+.v #sheet>div{max-height:80%}
 </style>
 </head>
 <body>
@@ -231,17 +271,17 @@ const $ = id => document.getElementById(id);
 const q = new URLSearchParams(location.search), dev = q.get('dev');
 let room = q.get('room') || '', game = ['108', 'qotin'].includes(q.get('g')) ? q.get('g') : 'bj', uno = null, inGame = false, me = null, state = null, longest = 1, lastPhase = '', sending = false;
 
-// Eni bo'yiga moslashtirish: telefon tik turganda sahna 90 gradusga buriladi
+// Telefon tik bo'lsa tik tartib (.v), aks holda yotiq tartib. Hech narsa burilmaydi.
 function fit() {
-  const w = innerWidth, h = innerHeight, turn = h > w;
-  const lw = turn ? h : w, lh = turn ? w : h;
-  const k = Math.min(lw / 960, lh / 540);
-  $('stage').style.transform = `translate(-50%,-50%) rotate(${turn ? 90 : 0}deg) scale(${k})`;
+  const w = innerWidth, h = innerHeight, tall = h > w, stage = $('stage');
+  const sw = tall ? 540 : 960, sh = tall ? Math.max(940, Math.min(1200, 540 * h / w)) : 540;
+  stage.classList.toggle('v', tall);
+  stage.style.width = sw + 'px'; stage.style.height = sh + 'px';
+  stage.style.transform = `translate(-50%,-50%) scale(${Math.min(w / sw, h / sh)})`;
 }
 addEventListener('resize', fit); fit();
 if (tg) {
   tg.ready(); tg.expand();
-  try { if (tg.isVersionAtLeast('8.0') && /android|ios/.test(tg.platform)) tg.requestFullscreen(); } catch (e) {}
   try { if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
 }
 
